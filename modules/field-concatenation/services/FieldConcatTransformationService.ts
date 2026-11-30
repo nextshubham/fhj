@@ -35,9 +35,44 @@ export class FieldConcatTransformationService {
     return `${year}-${month}-${day}`;
   }
 
+  private static formatDate(value: string): string {
+    const trimmed = value.trim();
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+    const timePattern = /^(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+    const timeMatch = dateMatch && timePattern.exec(trimmed.slice(dateMatch[0].length));
+    if (!dateMatch || !timeMatch) {
+      throw new Error('Date operation requires a valid ISO date');
+    }
+
+    const [, yearText, monthText, dayText] = dateMatch;
+    const [, hourText, minuteText, secondText, , offset] = timeMatch;
+    const year = Number(yearText);
+    const month = Number(monthText);
+    const day = Number(dayText);
+    const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const daysInMonth = [
+      31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+    ];
+    const offsetHour = offset && offset !== 'Z' ? Number(offset.slice(1, 3)) : 0;
+    const offsetMinute = offset && offset !== 'Z' ? Number(offset.slice(4, 6)) : 0;
+    const invalidDate = month < 1 || month > 12 || day < 1 ||
+      day > (daysInMonth[month - 1] ?? 0);
+    const invalidTime = hourText !== undefined && (
+      Number(hourText) > 23 || Number(minuteText) > 59 ||
+      (secondText !== undefined && Number(secondText) > 59)
+    );
+    const invalidOffset = offsetHour > 18 || offsetMinute > 59 ||
+      (offsetHour === 18 && offsetMinute !== 0);
+    if (invalidDate || invalidTime || invalidOffset) {
+      throw new Error('Date operation requires a valid ISO date');
+    }
+    return `${yearText}-${monthText}-${dayText}`;
+  }
+
   public static apply(value: string, operation: string): string {
     const normalized = operation.trim();
     if (!normalized || /^(none|na)$/i.test(normalized)) return value;
+    if (/^date$/i.test(normalized)) return FieldConcatTransformationService.formatDate(value);
 
     const trim = /^trim\s*(?:\(\s*(\d+)\s*\)|:\s*(\d+)|-\s*(\d+))$/i.exec(
       normalized
