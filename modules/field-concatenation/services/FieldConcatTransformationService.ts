@@ -38,14 +38,17 @@ export class FieldConcatTransformationService {
   public static apply(value: string, operation: string): string {
     const normalized = operation.trim();
     if (!normalized || /^(none|na)$/i.test(normalized)) return value;
-    const trim = /^trim\s*(?:\(\s*(\d+)\s*\)|:\s*(\d+))$/i.exec(normalized);
-    if (trim) return value.slice(0, Number(trim[1] ?? trim[2]));
 
-    const decimal = /^(?:dec|decimal)\s*(?:\(\s*(\d+)\s*\)|:\s*(\d+))$/i.exec(
+    const trim = /^trim\s*(?:\(\s*(\d+)\s*\)|:\s*(\d+)|-\s*(\d+))$/i.exec(
+      normalized
+    );
+    if (trim) return value.slice(0, Number(trim[1] ?? trim[2] ?? trim[3]));
+
+    const decimal = /^(?:dec|decimal)\s*(?:\(\s*(\d+)\s*\)|:\s*(\d+)|-\s*(\d+))$/i.exec(
       normalized
     );
     if (decimal) {
-      const precision = Number(decimal[1] ?? decimal[2]);
+      const precision = Number(decimal[1] ?? decimal[2] ?? decimal[3]);
       if (precision > 20) throw new Error('Dec precision must not exceed 20');
       return FieldConcatTransformationService.roundDecimal(value, precision);
     }
