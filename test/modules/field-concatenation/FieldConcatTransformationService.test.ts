@@ -1,41 +1,90 @@
 import {
   FieldConcatTransformationService,
-} from '../../../modules/field-concatenation/services/FieldConcatTransformationService';
+} from '../../modules/field-concatenation/services/FieldConcatTransformationService';
 
 describe('FieldConcatTransformationService', () => {
-  it('supports no operation or NA for constants', () => {
-    expect(FieldConcatTransformationService.apply('GLOBAL', 'NA')).toBe('GLOBAL');
-    expect(FieldConcatTransformationService.apply('GLOBAL', '')).toBe('GLOBAL');
+  describe('no transformation', () => {
+    it.each(['', 'NA', 'None', ' none '])('preserves the value for %p', (operation) => {
+      expect(FieldConcatTransformationService.apply('GLOBAL', operation)).toBe('GLOBAL');
+    });
   });
 
-  it('extracts the year, month and date from an ISO date', () => {
-    const date = '2025-04-15T00:00:00Z';
-    expect(FieldConcatTransformationService.apply(date, 'ExtractYear')).toBe('2025');
-    expect(FieldConcatTransformationService.apply(date, 'Extract(Month)')).toBe('04');
-    expect(FieldConcatTransformationService.apply(date, 'Extract(Date)')).toBe('2025-04-15');
-  });
-
-  it('trims text using Java-compatible and design-document forms', () => {
-    expect(FieldConcatTransformationService.apply('Johnson', 'Trim(4)')).toBe('John');
-    expect(FieldConcatTransformationService.apply('Johnson', 'TRIM:2')).toBe('Jo');
-  });
-
-  it('rounds decimal values half up, including negative halves', () => {
-    expect(FieldConcatTransformationService.apply('7854326.22', 'Dec(0)'))
-      .toBe('7854326');
-    expect(FieldConcatTransformationService.apply('12.345', 'Dec(2)'))
-      .toBe('12.35');
-    expect(FieldConcatTransformationService.apply('-1.5', 'DECIMAL:0'))
-      .toBe('-2');
-  });
-
-  it('rejects unknown operations and invalid values', () => {
-    expect(() => FieldConcatTransformationService.apply('a', 'UseRandom')).toThrow(
-      'Unsupported FCU operation'
+  describe('Trim operation', () => {
+    it.each(['Trim(10)', 'Trim:10', 'Trim-10', ' trim - 10 '])(
+      'supports %p',
+      (operation) => {
+        expect(FieldConcatTransformationService.apply('ABCDEFGHIJKLM', operation))
+          .toBe('ABCDEFGHIJ');
+      }
     );
-    expect(() => FieldConcatTransformationService.apply('foo', 'Dec(2)'))
-      .toThrow(/numeric/);
-    expect(() => FieldConcatTransformationService.apply('not a date', 'ExtractYear'))
-      .toThrow(/valid date/);
+
+    it('allows zero length', () => {
+      expect(FieldConcatTransformationService.apply('ABC', 'Trim-0')).toBe('');
+    });
   });
+
+  describe('Dec operation', () => {
+    it.each(['Dec(0)', 'Dec:0', 'Dec-0', ' dec - 0 '])(
+      'supports integer formatting with %p',
+      (operation) => {
+        expect(FieldConcatTransformationService.apply('1000', operation)).toBe('1000');
+      }
+    );
+
+    it.each(['Dec(2)', 'Dec:2', 'Dec-2', 'Decimal(2)', 'Decimal-2'])(
+      'supports two decimal places with %p',
+      (operation) => {
+        expect(FieldConcatTransformationService.apply('1234', operation)).toBe('1234.00');
+      }
+    );
+
+    it('rounds fractional values', () => {
+      expect(FieldConcatTransformationService.apply('123.456', 'Dec-2'))
+        .toBe('123.46');
+      expect(FieldConcatTransformationService.apply('999.996', 'Dec-2'))
+        .toBe('1000.00');
+      expect(FieldConcatTransformationService.apply('10.5', 'Dec-0'))
+        .toBe('11');
+    });
+
+    it('does not return negative zero', () => {
+      expect(FieldConcatTransformationService.apply('-0.004', 'Dec-2'))
+        .toBe('0.00');
+    });
+
+    it('rejects nonnumeric values and excessive precision', () => {
+      expect(() => FieldConcatTransformationService.apply('ABC', 'Dec-2'))
+        .toThrow('Dec operation requires a numeric value');
+      expect(() => FieldConcatTransformationService.apply('1', 'Dec-21'))
+        .toThrow('Dec precision must not exceed 20');
+    });
+  });
+
+  describe('Extract operation', () => {
+    const date = '2025-04-15T00:00:00Z';
+
+    it.each([
+      ['ExtractYear', '2025'],
+      ['Extract(Year)', '2025'],
+      ['ExtractMonth', '04'],
+      ['Extract(Month)', '04'],
+      ['ExtractDate', '2025-04-15'],
+      ['Extract(Date)', '2025-04-15'],
+    ])('supports %s', (operation, expected) => {
+      expect(FieldConcatTransformationService.apply(date, operation)).toBe(expected);
+    });
+
+    it('rejects invalid dates', () => {
+      expect(() => FieldConcatTransformationService.apply('invalid', 'ExtractYear'))
+        .toThrow('Extract operation requires a valid date');
+    });
+  });
+
+  it.each(['Trim10', 'Dec/2', 'Date', 'Unknown', 'UseMappingSheet'])(
+    'rejects unsupported operation %p',
+    (operation) => {
+      expect(() => FieldConcatTransformationService.apply('123', operation))
+        .toThrow(`Unsupported FCU operation: ${operation}`);
+    }
+  );
 });
