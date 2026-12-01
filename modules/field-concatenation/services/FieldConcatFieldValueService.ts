@@ -19,24 +19,70 @@ export class FieldConcatFieldValueService {
       : undefined;
   }
 
-  private static fromEa(source: JsonObject, fieldId: string): unknown {
-    const collections = [
-      source.extendedAttributes,
-      source.multiValueExtendedAttributes,
-    ];
+  private static matchesEa(record: JsonObject, fieldId: string): boolean {
+    return [record.eaId, record.extAttributeId].some(
+      (id) => id !== null && id !== undefined && String(id).trim() === fieldId
+    );
+  }
+
+  private static readEaValue(record: JsonObject): unknown {
+    return (
+      record.eaValue ??
+      record.eaValues ??
+      record.values ??
+      record.encodedListItemId
+    );
+  }
+
+  private static isMultiValueEa(dataType: string): boolean {
+    return [
+      'multiselectpicklistea',
+      'multivaluepicklistea',
+      'multiselectea',
+    ].includes(dataType.toLowerCase());
+  }
+
+  private static fromEa(
+    source: JsonObject,
+    fieldId: string,
+    collectMultiple: boolean
+  ): unknown {
+    const collections = collectMultiple
+      ? [
+          source.multipleValueExtendedAttributes,
+          source.multiValueExtendedAttributes,
+          source.extendedAttributes,
+        ]
+      : [
+          source.extendedAttributes,
+          source.multipleValueExtendedAttributes,
+          source.multiValueExtendedAttributes,
+        ];
 
     for (const collection of collections) {
-      if (Array.isArray(collection)) {
-        const attribute = collection.find((item: unknown) => {
-          const record = FieldConcatFieldValueService.asObject(item);
-          return record && String(record.eaId).trim() === fieldId;
-        });
-        const record = FieldConcatFieldValueService.asObject(attribute);
-        if (record) {
-          return record.eaValue ?? record.eaValues ?? record.values;
-        }
+      if (!Array.isArray(collection)) continue;
+
+      const matches = collection
+        .map((item: unknown) => FieldConcatFieldValueService.asObject(item))
+        .filter((record): record is JsonObject =>
+          record !== undefined && FieldConcatFieldValueService.matchesEa(record, fieldId)
+        );
+
+      if (matches.length === 0) continue;
+
+      if (!collectMultiple) {
+        return FieldConcatFieldValueService.readEaValue(matches[0]);
       }
+
+      const values = matches.flatMap((record) => {
+        const value = FieldConcatFieldValueService.readEaValue(record);
+        if (value === null || value === undefined) return [];
+        return Array.isArray(value) ? value : [value];
+      });
+
+      if (values.length > 0) return values;
     }
+
     return undefined;
   }
 
@@ -133,7 +179,11 @@ export class FieldConcatFieldValueService {
 
       const isEa = field.dataType.endsWith('EA');
       const original = isEa
-        ? FieldConcatFieldValueService.fromEa(source, field.fieldId)
+        ? FieldConcatFieldValueService.fromEa(
+            source,
+            field.fieldId,
+            FieldConcatFieldValueService.isMultiValueEa(field.dataType)
+          )
         : FieldConcatFieldValueService.fromSystemField(
             source, field.fieldId, field.objectType, context
           );
