@@ -1,3 +1,4 @@
+
 import type { FieldConcatField, FieldConcatInfo } from '../models/FieldConcatInfo';
 import type { FieldConcatReadResult } from '../models/FieldConcatReadOnly';
 
@@ -59,19 +60,24 @@ export class FieldConcatFieldValueService {
           source.multiValueExtendedAttributes,
         ];
 
-    for (const collection of collections) {
-      if (!Array.isArray(collection)) continue;
+    let resolvedValue: unknown;
+
+    collections.some((collection) => {
+      if (!Array.isArray(collection)) return false;
 
       const matches = collection
         .map((item: unknown) => FieldConcatFieldValueService.asObject(item))
-        .filter((record): record is JsonObject =>
-          record !== undefined && FieldConcatFieldValueService.matchesEa(record, fieldId)
+        .filter(
+          (record): record is JsonObject =>
+            record !== undefined &&
+            FieldConcatFieldValueService.matchesEa(record, fieldId)
         );
 
-      if (matches.length === 0) continue;
+      if (matches.length === 0) return false;
 
       if (!collectMultiple) {
-        return FieldConcatFieldValueService.readEaValue(matches[0]);
+        resolvedValue = FieldConcatFieldValueService.readEaValue(matches[0]);
+        return true;
       }
 
       const values = matches.flatMap((record) => {
@@ -80,10 +86,13 @@ export class FieldConcatFieldValueService {
         return Array.isArray(value) ? value : [value];
       });
 
-      if (values.length > 0) return values;
-    }
+      if (values.length === 0) return false;
 
-    return undefined;
+      resolvedValue = values;
+      return true;
+    });
+
+    return resolvedValue;
   }
 
   private static fromSystemField(
