@@ -1,3 +1,4 @@
+
 import type { Request, Response } from 'express';
 
 import logger from '../../../utils/logger';
@@ -62,9 +63,15 @@ export class FieldConcatenationController {
       : undefined;
     const concatenationPreviewEnabled = process.env.FCU_DAY4_PREVIEW === 'true';
     const previewEnabled = process.env.FCU_DAY3_PREVIEW === 'true';
-    const stage = concatenationPreviewEnabled
-      ? 'CONCATENATION_PREVIEW'
-      : previewEnabled ? 'FIELD_VALUES_PREVIEW' : 'PROJECT_CONFIGURATION';
+
+    let stage = 'PROJECT_CONFIGURATION';
+
+    if (concatenationPreviewEnabled) {
+      stage = 'CONCATENATION_PREVIEW';
+    } else if (previewEnabled) {
+      stage = 'FIELD_VALUES_PREVIEW';
+    }
+
     const context = {
       correlationId,
       projectId: projectId ?? undefined,
@@ -128,9 +135,12 @@ export class FieldConcatenationController {
       }
 
       const environment = process.env.NODE_ENV || 'development';
+
       if (concatenationPreviewEnabled) {
         const preview = await FieldConcatProcessingService.preview(
-          projectId, taskId, environment
+          projectId,
+          taskId,
+          environment
         );
         statusCode = 200;
         outcome = preview.readyForConcatenation
@@ -143,9 +153,12 @@ export class FieldConcatenationController {
         });
         return;
       }
+
       if (previewEnabled) {
         const preview = await FieldConcatReadOnlyService.preview(
-          projectId, taskId, environment
+          projectId,
+          taskId,
+          environment
         );
         statusCode = 200;
         outcome = 'FIELD_VALUES_PREVIEW_READY';
@@ -197,13 +210,17 @@ export class FieldConcatenationController {
         },
       });
 
+      let message = 'Unable to resolve FCU project configuration';
+
+      if (concatenationPreviewEnabled) {
+        message = 'Unable to complete FCU concatenation preview';
+      } else if (previewEnabled) {
+        message = 'Unable to complete FCU read-only preview';
+      }
+
       res.status(500).json({
         status: 'error',
-        message: concatenationPreviewEnabled
-          ? 'Unable to complete FCU concatenation preview'
-          : previewEnabled
-            ? 'Unable to complete FCU read-only preview'
-            : 'Unable to resolve FCU project configuration',
+        message,
       });
     } finally {
       logger.info({
