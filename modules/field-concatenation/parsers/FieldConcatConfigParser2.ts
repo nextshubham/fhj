@@ -72,7 +72,8 @@ export class FieldConcatConfigParser {
 
       if (parts.length !== 4 && parts.length !== 5) {
         throw new Error(
-          `Invalid FCU input field ${position}: expected FieldId|FieldName|DataType|ObjectType|Operation (Operation may be omitted)`
+          `Invalid FCU input field ${position}: 
+           expected FieldId|FieldName|DataType|ObjectType|Operation (Operation may be omitted)`
         );
       }
 
@@ -240,7 +241,8 @@ export class FieldConcatConfigParser {
 
     if (swapped) {
       throw new Error(
-        `Invalid FCU ${context}: DataType must be the 3rd parameter and ObjectType the 4th for input fields (types are reversed)`
+        `Invalid FCU ${context}: DataType must be the 3rd parameter and ObjectType the 4th 
+         for input fields (types are reversed)`
       );
     }
 
