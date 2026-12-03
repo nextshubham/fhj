@@ -54,9 +54,10 @@ export class FieldConcatActivityIdResolver {
     if (projectActivityId !== undefined) return projectActivityId;
 
     // Never select an arbitrary activity when the project contains several.
-    const embedded = FieldConcatActivityIdResolver.isObject(project._embedded)
-      ? project._embedded
-      : {};
+    const projectEmbedded = Reflect.get(project, '_embedded');
+const embedded = FieldConcatActivityIdResolver.isObject(projectEmbedded)
+  ? projectEmbedded
+  : {};
     let activities: unknown[] = [];
     if (Array.isArray(project.activities)) {
       activities = project.activities;
