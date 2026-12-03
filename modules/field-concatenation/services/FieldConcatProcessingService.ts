@@ -5,7 +5,11 @@ import { FieldConcatReadOnlyService } from './FieldConcatReadOnlyService';
 import { FieldConcatPicklistService } from './FieldConcatPicklistService';
 import { FieldConcatTransformationService } from './FieldConcatTransformationService';
 
-export type FieldConcatFieldResolutionStatus = 'READY' | 'PENDING_WEB_REPORT' | 'PENDING_MAPPING' | 'ERROR';
+export type FieldConcatFieldResolutionStatus =
+  | 'READY'
+  | 'PENDING_WEB_REPORT'
+  | 'PENDING_MAPPING'
+  | 'ERROR';
 
 export interface FieldConcatProcessedField extends FieldConcatReadResult {
   resolutionStatus: FieldConcatFieldResolutionStatus;
@@ -40,19 +44,33 @@ export class FieldConcatProcessingService {
     environment: string
   ): Promise<FieldConcatProcessedField> {
     const base = { ...field };
+
     if (field.rawValue === undefined || field.status === 'MISSING') {
-      return { ...base, resolutionStatus: 'ERROR', reason: 'Source value is missing' };
+      return {
+        ...base,
+        resolutionStatus: 'ERROR',
+        reason: 'Source value is missing',
+      };
     }
+
     if (field.status === 'UNSUPPORTED_SHAPE') {
-      return { ...base, resolutionStatus: 'ERROR', reason: 'Unsupported source value shape' };
+      return {
+        ...base,
+        resolutionStatus: 'ERROR',
+        reason: 'Unsupported source value shape',
+      };
     }
 
     let displayValue: string;
+
     try {
       if (field.pendingSteps.includes('WEB_REPORT')) {
         const resolved = await FieldConcatPicklistService.resolve(
-          field, String(projectId), environment
+          field,
+          String(projectId),
+          environment
         );
+
         if (resolved.value === undefined) {
           return {
             ...base,
@@ -60,6 +78,7 @@ export class FieldConcatProcessingService {
             reason: resolved.pendingReason,
           };
         }
+
         displayValue = resolved.value;
       } else if (Array.isArray(field.rawValue)) {
         return {
@@ -84,7 +103,13 @@ export class FieldConcatProcessingService {
         displayValue,
         field.operation
       );
-      return { ...base, displayValue, resolvedValue, resolutionStatus: 'READY' };
+
+      return {
+        ...base,
+        displayValue,
+        resolvedValue,
+        resolutionStatus: 'READY',
+      };
     } catch (error) {
       logger.error({
         msg: 'FCU field processing failed',
@@ -93,13 +118,18 @@ export class FieldConcatProcessingService {
           fieldId: field.fieldId,
           objectType: field.objectType,
           stage: 'FIELD_TRANSFORMATION',
-          error: error instanceof Error ? error.message : 'Field processing failed',
+          error: error instanceof Error
+            ? error.message
+            : 'Field processing failed',
         },
       });
+
       return {
         ...base,
         resolutionStatus: 'ERROR',
-        reason: error instanceof Error ? error.message : 'Field processing failed',
+        reason: error instanceof Error
+          ? error.message
+          : 'Field processing failed',
       };
     }
   }
@@ -110,6 +140,7 @@ export class FieldConcatProcessingService {
     environment: string
   ): Promise<FieldConcatProcessingResult> {
     const startedAt = Date.now();
+
     const context = {
       correlationId: String(projectId),
       projectId,
@@ -117,32 +148,60 @@ export class FieldConcatProcessingService {
       environment,
       stage: 'CONCATENATION_PREVIEW',
     };
+
     let outcome = 'FAILED';
-    logger.info({ msg: 'FCU concatenation preview processing started', options: context });
+
+    logger.info({
+      msg: 'FCU concatenation preview processing started',
+      options: context,
+    });
+
     try {
       const original = await FieldConcatReadOnlyService.preview(
-        projectId, taskId, environment
+        projectId,
+        taskId,
+        environment
       );
-      const fields: FieldConcatProcessedField[] = [];
-      for (const field of original.fields) {
-        fields.push(await FieldConcatProcessingService.resolveField(
-          field, projectId, environment
-        ));
-      }
+
+      const fields = await original.fields.reduce<
+        Promise<FieldConcatProcessedField[]>
+      >(
+        async (previousFields, field) => {
+          const resolvedFields = await previousFields;
+
+          const resolvedField = await FieldConcatProcessingService.resolveField(
+            field,
+            projectId,
+            environment
+          );
+
+          return [...resolvedFields, resolvedField];
+        },
+        Promise.resolve([])
+      );
+
       const readyForConcatenation = fields.every(
         (field) => field.resolutionStatus === 'READY'
       );
+
       const concatenatedValue = readyForConcatenation
         ? FieldConcatFormatter.join(
             fields.map((field) => field.resolvedValue as string),
             original.separator
           )
         : null;
-      const statuses = fields.reduce<Record<string, number>>((result, field) => {
-        result[field.resolutionStatus] = (result[field.resolutionStatus] ?? 0) + 1;
-        return result;
-      }, {});
+
+      const statuses = fields.reduce<Record<string, number>>(
+        (result, field) => ({
+          ...result,
+          [field.resolutionStatus]:
+            (result[field.resolutionStatus] ?? 0) + 1,
+        }),
+        {}
+      );
+
       outcome = readyForConcatenation ? 'READY' : 'INCOMPLETE';
+
       logger.info({
         msg: 'FCU concatenation preview field processing completed',
         options: {
@@ -153,6 +212,7 @@ export class FieldConcatProcessingService {
           readyForConcatenation,
         },
       });
+
       return {
         ...original,
         fields,
@@ -168,11 +228,16 @@ export class FieldConcatProcessingService {
           error: error instanceof Error ? error.message : String(error),
         },
       });
+
       throw error;
     } finally {
       logger.info({
         msg: 'FCU concatenation preview processing ended',
-        options: { ...context, outcome, durationMs: Date.now() - startedAt },
+        options: {
+          ...context,
+          outcome,
+          durationMs: Date.now() - startedAt,
+        },
       });
     }
   }
