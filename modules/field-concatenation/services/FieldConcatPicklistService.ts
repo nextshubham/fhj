@@ -31,7 +31,8 @@ export class FieldConcatPicklistService {
       const record = FieldConcatPicklistService.asObject(row);
       if (!record) throw new Error('Invalid Web Report row');
       const itemId = record.Encoded_List_Item_ID;
-      const value = record.Value__;
+      const valueKey = 'Value__';
+      const value = record[valueKey];
       if (
         (typeof itemId === 'string' || typeof itemId === 'number') &&
         (typeof value === 'string' || typeof value === 'number')
