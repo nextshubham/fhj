@@ -52,7 +52,7 @@ describe('FieldConcatConfigParser', () => {
     ['underscore', "'_',"],
     ['multiple characters', "' - ',"],
     ['quoted comma', "',',"],
-  ])('supports %s separator', (_description, separatorPart) => {
+  ])('supports %s separator', (description, separatorPart) => {
     const config = FieldConcatConfigParser.parse(
       `${separatorPart}GLOBAL||NA|Constant|`,
       '50001|TextEA|Project'
@@ -68,7 +68,7 @@ describe('FieldConcatConfigParser', () => {
       'quoted comma': ',',
     };
 
-    expect(config.separator).toBe(expectedSeparator[_description]);
+   expect(config.separator).toBe(expectedSeparator[description]);
   });
 
   it.each([
