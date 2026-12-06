@@ -1,12 +1,12 @@
-import { PmProjectService } from '../../../services/pmProjectService';
-import { FieldConcatenationService } from '../../../modules/field-concatenation/services/FieldConcatenationService';
-import logger from '../../../utils/logger';
+import { PmProjectService } from '../../../../services/pmProjectService';
+import { FieldConcatenationService } from '../../../../modules/field-concatenation/services/FieldConcatenationService';
+import logger from '../../../../utils/logger';
 
-jest.mock('../../../services/pmProjectService', () => ({
+jest.mock('../../../../services/pmProjectService', () => ({
   PmProjectService: { getProjectDetails: jest.fn() },
 }));
 
-jest.mock('../../../utils/logger', () => ({
+jest.mock('../../../../utils/logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
