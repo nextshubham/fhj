@@ -2,31 +2,31 @@ import type { Request, Response } from 'express';
 
 import {
   FieldConcatenationController,
-} from '../../../modules/field-concatenation/controllers/FieldConcatenationController';
+} from '../../../../modules/field-concatenation/controllers/FieldConcatenationController';
 import {
   FieldConcatenationService,
-} from '../../../modules/field-concatenation/services/FieldConcatenationService';
+} from '../../../../modules/field-concatenation/services/FieldConcatenationService';
 import {
   FieldConcatReadOnlyService,
-} from '../../../modules/field-concatenation/services/FieldConcatReadOnlyService';
+} from '../../../../modules/field-concatenation/services/FieldConcatReadOnlyService';
 import {
   FieldConcatProcessingService,
-} from '../../../modules/field-concatenation/services/FieldConcatProcessingService';
-import logger from '../../../utils/logger';
+} from '../../../../modules/field-concatenation/services/FieldConcatProcessingService';
+import logger from '../../../../utils/logger';
 
-jest.mock('../../../modules/field-concatenation/services/FieldConcatenationService', () => ({
+jest.mock('../../../../modules/field-concatenation/services/FieldConcatenationService', () => ({
   FieldConcatenationService: { resolveProjectConfiguration: jest.fn() },
 }));
 
-jest.mock('../../../modules/field-concatenation/services/FieldConcatReadOnlyService', () => ({
+jest.mock('../../../../modules/field-concatenation/services/FieldConcatReadOnlyService', () => ({
   FieldConcatReadOnlyService: { preview: jest.fn() },
 }));
 
-jest.mock('../../../modules/field-concatenation/services/FieldConcatProcessingService', () => ({
+jest.mock('../../../../modules/field-concatenation/services/FieldConcatProcessingService', () => ({
   FieldConcatProcessingService: { preview: jest.fn() },
 }));
 
-jest.mock('../../../utils/logger', () => ({
+jest.mock('../../../../utils/logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
