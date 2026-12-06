@@ -1,18 +1,18 @@
-import logger from '../../../utils/logger';
+import logger from '../../../../utils/logger';
 import {
   AprimoWebReportService,
-} from '../../../integrations/aprimo/reports/aprimoWebReportService';
+} from '../../../../integrations/aprimo/reports/aprimoWebReportService';
 import {
   FieldConcatPicklistService,
-} from '../../../modules/field-concatenation/services/FieldConcatPicklistService';
+} from '../../../../modules/field-concatenation/services/FieldConcatPicklistService';
 import type {
   FieldConcatReadResult,
-} from '../../../modules/field-concatenation/models/FieldConcatReadOnly';
+} from '../../../../modules/field-concatenation/models/FieldConcatReadOnly';
 
-jest.mock('../../../integrations/aprimo/reports/aprimoWebReportService', () => ({
+jest.mock('../../../../integrations/aprimo/reports/aprimoWebReportService', () => ({
   AprimoWebReportService: { execute: jest.fn() },
 }));
-jest.mock('../../../utils/logger', () => ({
+jest.mock('../../../../utils/logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
