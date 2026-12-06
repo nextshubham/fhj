@@ -1,4 +1,4 @@
-import { FieldConcatConfigParser } from '../../../modules/field-concatenation/parsers/FieldConcatConfigParser';
+import { FieldConcatConfigParser } from '../../../../modules/field-concatenation/parsers/FieldConcatConfigParser';
 
 describe('FieldConcatConfigParser', () => {
   it('parses the confirmed five-part input format in the correct order', () => {
