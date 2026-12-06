@@ -1,6 +1,6 @@
 import {
   FieldConcatTransformationService,
-} from '../../../modules/field-concatenation/services/FieldConcatTransformationService';
+} from '../../../../modules/field-concatenation/services/FieldConcatTransformationService';
 
 describe('FieldConcatTransformationService', () => {
   describe('no transformation', () => {
