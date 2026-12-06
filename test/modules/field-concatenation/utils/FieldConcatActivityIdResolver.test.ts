@@ -1,4 +1,4 @@
-import { FieldConcatActivityIdResolver } from '../../../modules/field-concatenation/utils/FieldConcatActivityIdResolver';
+import { FieldConcatActivityIdResolver } from '../../../../modules/field-concatenation/utils/FieldConcatActivityIdResolver';
 
 describe('FieldConcatActivityIdResolver', () => {
   it('uses the task-linked activity', () => {
