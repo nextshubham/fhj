@@ -1,28 +1,28 @@
-import logger from '../../../utils/logger';
+import logger from '../../../../utils/logger';
 import {
   FieldConcatReadOnlyService,
-} from '../../../modules/field-concatenation/services/FieldConcatReadOnlyService';
+} from '../../../../modules/field-concatenation/services/FieldConcatReadOnlyService';
 import {
   FieldConcatPicklistService,
-} from '../../../modules/field-concatenation/services/FieldConcatPicklistService';
+} from '../../../../modules/field-concatenation/services/FieldConcatPicklistService';
 import {
   FieldConcatMappingService,
-} from '../../../modules/field-concatenation/services/FieldConcatMappingService';
+} from '../../../../modules/field-concatenation/services/FieldConcatMappingService';
 import {
   FieldConcatProcessingService,
-} from '../../../modules/field-concatenation/services/FieldConcatProcessingService';
+} from '../../../../modules/field-concatenation/services/FieldConcatProcessingService';
 
-jest.mock('../../../utils/logger', () => ({
+jest.mock('../../../../utils/logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
-jest.mock('../../../modules/field-concatenation/services/FieldConcatReadOnlyService', () => ({
+jest.mock('../../../../modules/field-concatenation/services/FieldConcatReadOnlyService', () => ({
   FieldConcatReadOnlyService: { preview: jest.fn() },
 }));
-jest.mock('../../../modules/field-concatenation/services/FieldConcatPicklistService', () => ({
+jest.mock('../../../../modules/field-concatenation/services/FieldConcatPicklistService', () => ({
   FieldConcatPicklistService: { resolve: jest.fn() },
 }));
-jest.mock('../../../modules/field-concatenation/services/FieldConcatMappingService', () => ({
+jest.mock('../../../../modules/field-concatenation/services/FieldConcatMappingService', () => ({
   FieldConcatMappingService: { resolve: jest.fn() },
 }));
 
