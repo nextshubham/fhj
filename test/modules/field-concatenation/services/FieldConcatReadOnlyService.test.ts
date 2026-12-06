@@ -1,19 +1,19 @@
-import { PmActivityService } from '../../../services/pmActivityService';
-import { PmTaskService } from '../../../services/pmTaskService';
-import { FieldConcatenationService } from '../../../modules/field-concatenation/services/FieldConcatenationService';
-import { FieldConcatReadOnlyService } from '../../../modules/field-concatenation/services/FieldConcatReadOnlyService';
-import logger from '../../../utils/logger';
+import { PmActivityService } from '../../../../services/pmActivityService';
+import { PmTaskService } from '../../../../services/pmTaskService';
+import { FieldConcatenationService } from '../../../../modules/field-concatenation/services/FieldConcatenationService';
+import { FieldConcatReadOnlyService } from '../../../../modules/field-concatenation/services/FieldConcatReadOnlyService';
+import logger from '../../../../utils/logger';
 
-jest.mock('../../../services/pmActivityService', () => ({
+jest.mock('../../../../services/pmActivityService', () => ({
   PmActivityService: { getActivityDetails: jest.fn() },
 }));
-jest.mock('../../../services/pmTaskService', () => ({
+jest.mock('../../../../services/pmTaskService', () => ({
   PmTaskService: { getTaskDetails: jest.fn() },
 }));
-jest.mock('../../../modules/field-concatenation/services/FieldConcatenationService', () => ({
+jest.mock('../../../../modules/field-concatenation/services/FieldConcatenationService', () => ({
   FieldConcatenationService: { resolveProjectConfiguration: jest.fn() },
 }));
-jest.mock('../../../utils/logger', () => ({
+jest.mock('../../../../utils/logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
