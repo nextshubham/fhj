@@ -22,6 +22,8 @@ export const getPostgresPool = (): Pool => {
       throw new Error('Invalid POSTGRES_PORT');
     }
 
+    const sslEnabled = process.env.POSTGRES_SSL === 'true';
+
     pool = new Pool({
       host: requiredEnv('POSTGRES_HOST'),
       port,
@@ -31,9 +33,14 @@ export const getPostgresPool = (): Pool => {
       max: 5,
       connectionTimeoutMillis: 5000,
       idleTimeoutMillis: 30000,
-      ssl: process.env.POSTGRES_SSL === 'true'
-        ? { rejectUnauthorized: true }
-        : undefined,
+      ssl: sslEnabled ? { rejectUnauthorized: true } : undefined,
+    });
+
+    pool.on('connect', () => {
+      logger.info({
+        msg: 'PostgreSQL client connection established',
+        options: { sslEnabled },
+      });
     });
 
     pool.on('error', (error: Error) => {
@@ -41,6 +48,11 @@ export const getPostgresPool = (): Pool => {
         msg: 'PostgreSQL idle connection error',
         options: { error: error.message },
       });
+    });
+
+    logger.info({
+      msg: 'PostgreSQL connection pool configured',
+      options: { port, sslEnabled, maxConnections: 5 },
     });
   }
 
