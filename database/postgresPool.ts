@@ -16,29 +16,29 @@ const requiredEnv = (name: string): string => {
 
 export const getPostgresPool = (): Pool => {
   if (!pool) {
-    const port = Number(process.env.FCU_DB_PORT ?? 5432);
+    const port = Number(process.env.POSTGRES_PORT ?? 5432);
 
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      throw new Error('Invalid FCU_DB_PORT');
+      throw new Error('Invalid POSTGRES_PORT');
     }
 
     pool = new Pool({
-      host: requiredEnv('FCU_DB_HOST'),
+      host: requiredEnv('POSTGRES_HOST'),
       port,
-      database: requiredEnv('FCU_DB_NAME'),
-      user: requiredEnv('FCU_DB_USER'),
-      password: requiredEnv('FCU_DB_PASSWORD'),
+      database: requiredEnv('POSTGRES_DB'),
+      user: requiredEnv('POSTGRES_USER'),
+      password: requiredEnv('POSTGRES_PASSWORD'),
       max: 5,
       connectionTimeoutMillis: 5000,
       idleTimeoutMillis: 30000,
-      ssl: process.env.FCU_DB_SSL === 'true'
+      ssl: process.env.POSTGRES_SSL === 'true'
         ? { rejectUnauthorized: true }
         : undefined,
     });
 
     pool.on('error', (error: Error) => {
       logger.error({
-        msg: 'FCU PostgreSQL idle connection error',
+        msg: 'PostgreSQL idle connection error',
         options: { error: error.message },
       });
     });
