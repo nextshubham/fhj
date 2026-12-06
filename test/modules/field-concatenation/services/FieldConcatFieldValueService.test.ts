@@ -1,7 +1,7 @@
-import type { FieldConcatInfo } from '../../modules/field-concatenation/models/FieldConcatInfo';
+import type { FieldConcatInfo } from '../../../../modules/field-concatenation/models/FieldConcatInfo';
 import {
   FieldConcatFieldValueService,
-} from '../../modules/field-concatenation/services/FieldConcatFieldValueService';
+} from '../../../../modules/field-concatenation/services/FieldConcatFieldValueService';
 
 const configFor = (
   fieldId: string,
