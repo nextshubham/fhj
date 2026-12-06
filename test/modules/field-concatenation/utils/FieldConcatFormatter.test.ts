@@ -1,6 +1,6 @@
 import {
   FieldConcatFormatter,
-} from '../../../modules/field-concatenation/utils/FieldConcatFormatter';
+} from '../../../../modules/field-concatenation/utils/FieldConcatFormatter';
 
 describe('FieldConcatFormatter', () => {
   it('preserves configuration order and inserts separators only between values', () => {
