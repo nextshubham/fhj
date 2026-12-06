@@ -3,6 +3,7 @@ import type { FieldConcatReadResult } from '../models/FieldConcatReadOnly';
 import { FieldConcatFormatter } from '../utils/FieldConcatFormatter';
 import { FieldConcatReadOnlyService } from './FieldConcatReadOnlyService';
 import { FieldConcatPicklistService } from './FieldConcatPicklistService';
+import { FieldConcatMappingService } from './FieldConcatMappingService';
 import { FieldConcatTransformationService } from './FieldConcatTransformationService';
 
 export type FieldConcatFieldResolutionStatus =
@@ -62,9 +63,11 @@ export class FieldConcatProcessingService {
     }
 
     let displayValue: string;
+    let stage = 'FIELD_TRANSFORMATION';
 
     try {
       if (field.pendingSteps.includes('WEB_REPORT')) {
+        stage = 'WEB_REPORT';
         const resolved = await FieldConcatPicklistService.resolve(
           field,
           String(projectId),
@@ -91,11 +94,22 @@ export class FieldConcatProcessingService {
       }
 
       if (FieldConcatProcessingService.isMappingOperation(field.operation)) {
+        stage = 'MAPPING_SHEET';
+        const resolvedValue = await FieldConcatMappingService.resolve(
+          field.fieldName,
+          displayValue,
+          {
+            correlationId: String(projectId),
+            fieldId: field.fieldId,
+            objectType: field.objectType,
+          }
+        );
+
         return {
           ...base,
           displayValue,
-          resolutionStatus: 'PENDING_MAPPING',
-          reason: 'Database mapping-sheet lookup is deferred',
+          resolvedValue,
+          resolutionStatus: 'READY',
         };
       }
 
@@ -117,7 +131,7 @@ export class FieldConcatProcessingService {
           correlationId: String(projectId),
           fieldId: field.fieldId,
           objectType: field.objectType,
-          stage: 'FIELD_TRANSFORMATION',
+          stage,
           error: error instanceof Error
             ? error.message
             : 'Field processing failed',
