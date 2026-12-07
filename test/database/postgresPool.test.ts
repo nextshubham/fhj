@@ -1,3 +1,35 @@
+const mockOn = jest.fn();
+
+jest.mock('pg', () => ({
+  Pool: jest.fn().mockImplementation(() => ({
+    on: mockOn,
+  })),
+}));
+
+jest.mock('../../utils/logger', () => ({
+  __esModule: true,
+  default: {
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+  },
+}));
+
+describe('postgresPool', () => {
+  const originalEnv = { ...process.env };
+
+  const loadModule = async () => {
+    const { Pool } = await import('pg');
+    const { getPostgresPool } = await import('../../database/postgresPool');
+    const { default: logger } = await import('../../utils/logger');
+
+    return { Pool, getPostgresPool, logger };
+  };
+
+  beforeEach(() => {
+    jest.resetModules();
+    jest.clearAllMocks();
+    process.env = {
       ...originalEnv,
       POSTGRES_HOST: 'localhost',
       POSTGRES_PORT: '5432',
