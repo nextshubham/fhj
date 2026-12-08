@@ -1,6 +1,5 @@
 '_',44802||NumericEA|Project|Dec-0,44801||NumericEA|Project|Dec-2,44903||TextEA|Project|Trim-10,beginDate||Text|Activity|Date,Testing||Text|Constant|NA,38001||MultiselectPicklistEA|Activity|,30802|Market|PicklistEA|Activity|UseMappingSheet,projectId||Text|Project|
 
-
 Hi,
 
 I would like to propose a refactoring activity to standardize the modular architecture of our existing Node.js webhook APIs.
@@ -9,10 +8,13 @@ CURRENT ARCHITECTURE
 
 We currently have four main webhook APIs:
 
-1. /webhook/asset-expiry
-2. /webhook/create-classification
-3. /webhook/create-dam-record
-4. /webhook/field-concatenation
+/webhook/asset-expiry
+
+/webhook/create-classification
+
+/webhook/create-dam-record
+
+/webhook/field-concatenation
 
 The newer APIs, Create DAM Record and Field Concatenation, are already organized under feature-specific modules.
 
@@ -45,4 +47,56 @@ When we introduce additional APIs, developers can follow the same established ar
 
 TECHNICAL BENEFITS
 
-1. Maintainability: Clear separation of API-specific
+Maintainability: Clear separation of API-specific functionality.
+
+Reusability: Common services remain independent and reusable across APIs.
+
+Reduced Coupling: Changes within one API are less likely to affect unrelated modules.
+
+Scalability: Future APIs can follow a consistent, predictable structure.
+
+Testing: Feature-specific Jest tests can be organized alongside their respective modules.
+
+Code Reviews: Better visibility into which API is affected by a change.
+
+Developer Onboarding: Easier navigation and understanding of the codebase.
+
+POTENTIAL CHALLENGES
+
+This refactoring will require updating imports, Jest mocks, route references, and dependencies.
+
+To minimize the risk, I propose making these changes in one dedicated branch and delivering one coordinated PR.
+
+We will preserve existing business logic, API endpoints, request/response formats, and authentication behavior.
+
+We will also execute complete Jest, lint, build, and Postman regression testing for all four APIs.
+
+STORY POINT ESTIMATION
+
+I propose 16 story points (approximately 64 hours), based on 1 SP = 4 hours.
+
+Analyze existing dependencies and file ownership: 2 SP
+
+Modularize Asset Expiry API: 3 SP
+
+Modularize Create Classification API: 3 SP
+
+Update imports, route references, and Jest mocks across all APIs: 2 SP
+
+Complete regression testing: 3 SP
+
+Resolve integration issues, update documentation, and prepare PR: 3 SP
+
+Total: 16 SP (64 hours)
+
+The two newer APIs would require minimal structural changes, but all four APIs would be included in regression testing to ensure that shared functionality remains unaffected.
+
+RECOMMENDATION
+
+I recommend treating this as a dedicated technical refactoring task without changing any existing API behavior.
+
+The objective is to establish a consistent, maintainable, and reusable architecture that supports future Aprimo API development.
+
+Please let me know your thoughts on this approach and the proposed estimation.
+
+Thanks!
