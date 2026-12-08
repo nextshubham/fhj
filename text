@@ -1,13 +1,48 @@
 '_',44802||NumericEA|Project|Dec-0,44801||NumericEA|Project|Dec-2,44903||TextEA|Project|Trim-10,beginDate||Text|Activity|Date,Testing||Text|Constant|NA,38001||MultiselectPicklistEA|Activity|,30802|Market|PicklistEA|Activity|UseMappingSheet,projectId||Text|Project|
 
 
-POSTGRES_HOST=
-POSTGRES_PORT=5432
-POSTGRES_DB=
-POSTGRES_USER=
-POSTGRES_PASSWORD=
-POSTGRES_SSL=false
+Hi,
 
-FCU_ENABLE_OUTPUT_WRITES=true
-FCU_WRITE_ALLOWED_ENVIRONMENTS=development
-FCU_WRITE_ALLOWED_PROJECT_IDS=1000
+I would like to propose a refactoring activity to standardize the modular architecture of our existing Node.js webhook APIs.
+
+CURRENT ARCHITECTURE
+
+We currently have four main webhook APIs:
+
+1. /webhook/asset-expiry
+2. /webhook/create-classification
+3. /webhook/create-dam-record
+4. /webhook/field-concatenation
+
+The newer APIs, Create DAM Record and Field Concatenation, are already organized under feature-specific modules.
+
+However, Asset Expiry and Create Classification still have functionality distributed across common folders such as controllers, services, handlers, processors, and models.
+
+As we introduce more APIs, maintaining different architectural patterns in the same repository may increase maintenance, debugging, and development complexity.
+
+PROPOSED REFACTORING
+
+I propose organizing all four APIs under a consistent modular structure:
+
+src/modules/asset-expiry/
+src/modules/create-classification/
+src/modules/create-dam-record/
+src/modules/field-concatenation/
+
+Each module would contain its own API-specific controllers, services, handlers, models, parsers, and repositories wherever applicable.
+
+Shared components such as Aprimo authentication, HTTP clients, HMAC middleware, logging, retry mechanisms, and PostgreSQL connection pooling would remain in common folders.
+
+PRACTICAL EXAMPLE
+
+Currently, PM Classification-related components such as pmClassificationWebhookHandler.ts, pmClassificationWebhookService.ts, and pmClassification.ts are distributed across different folders.
+
+Moving them into a dedicated create-classification module would make it easier to locate, maintain, test, and extend the complete functionality.
+
+Similarly, Asset Expiry-related components could be grouped under an asset-expiry module.
+
+When we introduce additional APIs, developers can follow the same established architecture rather than adding more business-specific files to global folders.
+
+TECHNICAL BENEFITS
+
+1. Maintainability: Clear separation of API-specific
