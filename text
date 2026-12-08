@@ -8,10 +8,6 @@ POSTGRES_USER=
 POSTGRES_PASSWORD=
 POSTGRES_SSL=false
 
-const allowSelfSigned =
-  process.env.NODE_ENV === 'development' &&
-  process.env.POSTGRES_SSL_ALLOW_SELF_SIGNED === 'true';
-
-ssl: process.env.POSTGRES_SSL === 'true'
-  ? { rejectUnauthorized: !allowSelfSigned }
-  : undefined,
+FCU_ENABLE_OUTPUT_WRITES=true
+FCU_WRITE_ALLOWED_ENVIRONMENTS=development
+FCU_WRITE_ALLOWED_PROJECT_IDS=1000
