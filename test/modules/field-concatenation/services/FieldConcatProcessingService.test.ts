@@ -111,23 +111,24 @@ describe('FieldConcatProcessingService', () => {
     expect(result.concatenatedValue).toBe('NP');
   });
 
-  it('marks a database mapping failure as ERROR', async () => {
-    readOnly.mockResolvedValueOnce(mappingPreview());
-    picklist.mockResolvedValue({ value: 'Johnson & Johnson' });
-    mapping.mockRejectedValue(new Error('Mapping sheet lookup failed'));
+it('marks a database mapping failure as ERROR', async () => {
+  readOnly.mockResolvedValueOnce(mappingPreview());
+  picklist.mockResolvedValue({ value: 'Johnson & Johnson' });
+  mapping.mockRejectedValue(new Error('Mapping sheet lookup failed'));
 
-    const result = await FieldConcatProcessingService.preview(1000, 87701, 'development');
+  const result = await FieldConcatProcessingService.preview(1000, 87701, 'development');
 
-    expect(result.fields[0].resolutionStatus).toBe('ERROR');
-    expect(result.fields[0].reason).toBe('Mapping sheet lookup failed');
-    expect(result.concatenatedValue).toBeNull();
-    expect(logger.error).toHaveBeenCalledWith({
-      msg: 'FCU field processing failed',
-      options: expect.objectContaining({
-        correlationId: '1000', fieldId: '20401', stage: 'MAPPING_SHEET',
-      }),
-    });
+  expect(result.fields[0].resolutionStatus).toBe('ERROR');
+  expect(result.readyForConcatenation).toBe(false);
+  expect(result.fields[0].reason).toBe('Mapping sheet lookup failed');
+  expect(result.concatenatedValue).toBeNull();
+  expect(logger.error).toHaveBeenCalledWith({
+    msg: 'FCU field processing failed',
+    options: expect.objectContaining({
+      correlationId: '1000', fieldId: '20401', stage: 'MAPPING_SHEET',
+    }),
   });
+});
 
   it('keeps a pending report unresolved without calling the mapping service', async () => {
     readOnly.mockResolvedValueOnce(mappingPreview());
