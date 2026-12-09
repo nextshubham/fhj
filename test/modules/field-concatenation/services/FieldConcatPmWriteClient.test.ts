@@ -1,6 +1,6 @@
 import {
   FieldConcatPmWriteClient,
-} from '../../../modules/field-concatenation/services/FieldConcatPmWriteClient';
+} from '../../../../modules/field-concatenation/services/FieldConcatPmWriteClient';
 
 describe('FieldConcatPmWriteClient', () => {
   const get = jest.fn();
