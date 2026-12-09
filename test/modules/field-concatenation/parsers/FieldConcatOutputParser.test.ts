@@ -1,6 +1,6 @@
 import {
   FieldConcatOutputParser,
-} from '../../../modules/field-concatenation/parsers/FieldConcatOutputParser';
+} from '../../../../modules/field-concatenation/parsers/FieldConcatOutputParser';
 
 describe('FieldConcatOutputParser', () => {
   it('parses the Java output parameter format', () => {
