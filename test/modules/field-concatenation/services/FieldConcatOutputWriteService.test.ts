@@ -1,20 +1,20 @@
-import logger from '../../../utils/logger';
+import logger from '../../../../utils/logger';
 import {
   FieldConcatProcessingService,
-} from '../../../modules/field-concatenation/services/FieldConcatProcessingService';
+} from '../../../../modules/field-concatenation/services/FieldConcatProcessingService';
 import {
   FieldConcatOutputWriteService,
-} from '../../../modules/field-concatenation/services/FieldConcatOutputWriteService';
+} from '../../../../modules/field-concatenation/services/FieldConcatOutputWriteService';
 import type {
   FieldConcatPmWriter,
-} from '../../../modules/field-concatenation/services/FieldConcatPmWriteClient';
+} from '../../../../modules/field-concatenation/services/FieldConcatPmWriteClient';
 
-jest.mock('../../../utils/logger', () => ({
+jest.mock('../../../../utils/logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
-jest.mock('../../../modules/field-concatenation/services/FieldConcatProcessingService', () => ({
+jest.mock('../../../../modules/field-concatenation/services/FieldConcatProcessingService', () => ({
   FieldConcatProcessingService: { preview: jest.fn() },
 }));
 
