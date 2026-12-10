@@ -3,10 +3,6 @@ import { FieldConcatConfigParser } from
   '../../../../modules/field-concatenation/parsers/FieldConcatConfigParser';
 import { FieldConcatenationService } from
   '../../../../modules/field-concatenation/services/FieldConcatenationService';
-import { FieldConcatOutputWriteService } from
-  '../../../../modules/field-concatenation/services/FieldConcatOutputWriteService';
-import { FieldConcatPmWriteClient } from
-  '../../../../modules/field-concatenation/services/FieldConcatPmWriteClient';
 
 jest.mock('../../../../utils/logger', () => ({
   __esModule: true,
@@ -21,15 +17,9 @@ jest.mock('../../../../modules/field-concatenation/parsers/FieldConcatConfigPars
   FieldConcatConfigParser: { resolve: jest.fn() },
 }));
 
-jest.mock(
-  '../../../../modules/field-concatenation/services/FieldConcatOutputWriteService',
-  () => ({ FieldConcatOutputWriteService: { execute: jest.fn() } })
-);
-
-describe('FieldConcatenationService Day 6 integration', () => {
+describe('FieldConcatenationService project configuration', () => {
   const getProjectDetails = PmProjectService.getProjectDetails as jest.Mock;
   const resolve = FieldConcatConfigParser.resolve as jest.Mock;
-  const execute = FieldConcatOutputWriteService.execute as jest.Mock;
   const originalEnv = process.env;
 
   beforeEach(() => {
@@ -48,17 +38,16 @@ describe('FieldConcatenationService Day 6 integration', () => {
     resolve.mockReturnValue({
       separator: '_',
       inputConcatFields: [],
-      output: [{ fieldId: '50001', dataType: 'TextEA', objectType: 'Project' }],
+      output: [{ fieldId: 'title', dataType: 'Text', objectType: 'Project' }],
     });
-    execute.mockResolvedValue({ writeStatus: 'DRY_RUN', writesCompleted: false });
   });
 
   afterAll(() => {
     process.env = originalEnv;
   });
 
-  it('reuses the existing project configuration and passes it to Day 6', async () => {
-    const result = await FieldConcatenationService.processOutput(
+  it('resolves the configured input and output fields', async () => {
+    const result = await FieldConcatenationService.resolveProjectConfiguration(
       1000, 87701, 'development'
     );
 
@@ -66,20 +55,17 @@ describe('FieldConcatenationService Day 6 integration', () => {
     expect(resolve).toHaveBeenCalledWith(
       expect.any(Array), '50000', '50010'
     );
-    expect(execute).toHaveBeenCalledWith(
-      1000, 87701, 'development', '50001|TextEA|Project',
-      expect.any(FieldConcatPmWriteClient)
-    );
-    expect(result.writeStatus).toBe('DRY_RUN');
+    expect(result.config.output).toEqual([
+      { fieldId: 'title', dataType: 'Text', objectType: 'Project' },
+    ]);
   });
 
   it('rejects missing EA IDs before accessing Aprimo', async () => {
     delete process.env.OUTPUT_PARAMETER_EA_ID;
 
-    await expect(FieldConcatenationService.processOutput(
+    await expect(FieldConcatenationService.resolveProjectConfiguration(
       1000, 87701, 'development'
     )).rejects.toThrow('OUTPUT_PARAMETER_EA_ID is not configured');
     expect(getProjectDetails).not.toHaveBeenCalled();
-    expect(execute).not.toHaveBeenCalled();
   });
 });
