@@ -1,5 +1,11 @@
 '_',44802||NumericEA|Project|Dec-0,44801||NumericEA|Project|Dec-2,44903||TextEA|Project|Trim-10,beginDate||Text|Activity|Date,Testing||Text|Constant|NA,38001||MultiselectPicklistEA|Activity|,30802|Market|PicklistEA|Activity|UseMappingSheet,projectId||Text|Project|
 
+
+FCU_DAY7_FINALIZE=false
+FCU_ENABLE_TASK_FINALIZATION=false
+FCU_FINALIZE_ALLOWED_TASK_IDS=
+
+
 Hi,
 
 I would like to propose a refactoring activity to standardize the modular architecture of our existing Node.js webhook APIs.
