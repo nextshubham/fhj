@@ -8,6 +8,7 @@ import { FieldConcatOutputParser } from '../parsers/FieldConcatOutputParser';
 import { FieldConcatProcessingService } from './FieldConcatProcessingService';
 import type {
   FieldConcatPmRecord,
+  FieldConcatPmWriteBody,
   FieldConcatPmWriter,
 } from './FieldConcatPmWriteClient';
 
@@ -31,32 +32,85 @@ export class FieldConcatOutputWriteService {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
   }
 
+  private static getEaId(attribute: Record<string, unknown>): string {
+    return String(
+      attribute.eaId ?? attribute.extAttributeId ??
+      attribute.extendedAttributeId ?? ''
+    );
+  }
+
   private static getValue(
     record: FieldConcatPmRecord,
     target: FieldConcatOutputTarget
   ): string | undefined {
-    if (target.dataType === 'Text') {
-      const value = record[target.fieldId];
-      return value == null ? undefined : String(value);
+    if (target.dataType === 'Text' || target.objectType === 'Task') {
+      const direct = record[target.fieldId];
+      if (direct != null) return String(direct);
     }
 
-    const key = `extrAttr${target.fieldId}`;
-    const direct = record[key];
-    if (direct != null) return String(direct);
-
     const attributes = record.extendedAttributes;
-    if (!Array.isArray(attributes)) return undefined;
+    if (Array.isArray(attributes)) {
+      const item = attributes.find((entry: unknown) =>
+        this.isRecord(entry) && this.getEaId(entry) === target.fieldId
+      );
+      if (this.isRecord(item)) {
+        const value = item.eaValue ?? item.value ?? item.extAttributeValue;
+        return value == null ? undefined : String(value);
+      }
+      return undefined;
+    }
 
-    const item = attributes.find((entry: unknown) =>
-      this.isRecord(entry) &&
-      String(entry.extAttributeId ?? entry.extendedAttributeId ?? '') ===
-        target.fieldId
-    );
+    const direct = record[`extrAttr${target.fieldId}`];
+    return direct == null ? undefined : String(direct);
+  }
 
-    if (!this.isRecord(item)) return undefined;
+  private static buildBody(
+    group: TargetGroup,
+    before: FieldConcatPmRecord,
+    changed: FieldConcatOutputTarget[],
+    outputValue: string
+  ): FieldConcatPmWriteBody {
+    if (group.objectType === 'Task') {
+      return changed.reduce<FieldConcatPmWriteBody>((body, target) => ({
+        ...body,
+        [target.fieldId]: outputValue,
+      }), {});
+    }
 
-    const value = item.value ?? item.extAttributeValue;
-    return value == null ? undefined : String(value);
+    if (!Array.isArray(before.extendedAttributes)) {
+      throw new Error(`Missing ${group.objectType} extendedAttributes in GET response`);
+    }
+
+    const extendedAttributes = before.extendedAttributes.map((entry: unknown) => {
+      if (!this.isRecord(entry)) {
+        throw new Error(`Invalid ${group.objectType} extendedAttributes entry`);
+      }
+      return { ...entry };
+    });
+
+    for (const target of changed) {
+      const index = extendedAttributes.findIndex((entry) =>
+        this.getEaId(entry) === target.fieldId
+      );
+      const updated = index < 0
+        ? {
+          eaId: target.fieldId,
+          eaValue: outputValue,
+          attributeName: `extrAttr${target.fieldId}`,
+        }
+        : {
+          ...extendedAttributes[index],
+          eaId: target.fieldId,
+          eaValue: outputValue,
+          attributeName:
+            extendedAttributes[index].attributeName ?? `extrAttr${target.fieldId}`,
+        };
+
+      if (index < 0) extendedAttributes.push(updated);
+      else extendedAttributes[index] = updated;
+    }
+
+    return { extendedAttributes };
   }
 
   private static createGroups(
@@ -70,9 +124,7 @@ export class FieldConcatOutputWriteService {
     };
 
     return (['Project', 'Activity', 'Task'] as const).flatMap((objectType) => {
-      const selected = targets.filter((target) =>
-        target.objectType === objectType
-      );
+      const selected = targets.filter((target) => target.objectType === objectType);
       if (!selected.length) return [];
 
       const objectId = ids[objectType];
@@ -80,7 +132,7 @@ export class FieldConcatOutputWriteService {
         throw new Error(`Missing ${objectType} ID for FCU output`);
       }
 
-      return [{ objectType, objectId: objectId as number, targets: selected }];
+      return [{ objectType, objectId, targets: selected }];
     });
   }
 
@@ -129,8 +181,6 @@ export class FieldConcatOutputWriteService {
       throw new Error('FCU output configuration count does not match preview');
     }
 
-    const groups = this.createGroups(targets, preview);
-
     if (!preview.readyForConcatenation || preview.concatenatedValue === null) {
       return {
         ...preview,
@@ -141,12 +191,17 @@ export class FieldConcatOutputWriteService {
       };
     }
 
+    const groups = this.createGroups(targets, preview);
+
     if (process.env.FCU_ENABLE_OUTPUT_WRITES !== 'true') {
       logger.info({
         msg: 'FCU output writes skipped (dry run)',
-        options: { correlationId: String(projectId), taskId, outputCount: targets.length },
+        options: {
+          correlationId: String(projectId),
+          taskId,
+          outputCount: targets.length,
+        },
       });
-
       return {
         ...preview,
         outputWrites: [],
@@ -189,14 +244,7 @@ export class FieldConcatOutputWriteService {
           continue;
         }
 
-        const body = changed.reduce<Record<string, string>>(
-          (result, target) => ({
-            ...result,
-            [`extrAttr${target.fieldId}`]: outputValue,
-          }),
-          {}
-        );
-
+        const body = this.buildBody(group, before, changed, outputValue);
         await pmWriter.put(group.objectType, group.objectId, body, environment);
 
         const after = await pmWriter.get(
