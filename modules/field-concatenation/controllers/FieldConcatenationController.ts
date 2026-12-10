@@ -54,12 +54,15 @@ export class FieldConcatenationController {
     const eventId = typeof payload?.EventId === 'string'
       ? payload.EventId
       : undefined;
+    const day7Enabled = process.env.FCU_DAY7_FINALIZE === 'true';
     const outputModeEnabled = process.env.FCU_DAY6_OUTPUT_PREVIEW === 'true';
     const concatenationPreviewEnabled = process.env.FCU_DAY4_PREVIEW === 'true';
     const previewEnabled = process.env.FCU_DAY3_PREVIEW === 'true';
 
     let stage = 'PROJECT_CONFIGURATION';
-    if (outputModeEnabled) {
+    if (day7Enabled) {
+      stage = 'TASK_FINALIZATION';
+    } else if (outputModeEnabled) {
       stage = 'OUTPUT_WRITE';
     } else if (concatenationPreviewEnabled) {
       stage = 'CONCATENATION_PREVIEW';
@@ -77,6 +80,7 @@ export class FieldConcatenationController {
 
     let statusCode = 500;
     let outcome = 'FAILED';
+    let processingCompleted = false;
 
     logger.info({
       msg: 'FCU webhook request started',
@@ -130,6 +134,23 @@ export class FieldConcatenationController {
       }
 
       const environment = process.env.NODE_ENV || 'development';
+
+      if (day7Enabled) {
+        const result = await FieldConcatOutputOrchestrator.processAndFinalize(
+          projectId,
+          taskId,
+          environment
+        );
+        statusCode = 200;
+        outcome = `FINALIZED_${result.workflowStatus}`;
+        processingCompleted = true;
+        res.status(200).json({
+          status: result.workflowStatus === 'SUCCESS' ? 'completed' : 'failed',
+          stage: 'TASK_FINALIZATION',
+          ...result,
+        });
+        return;
+      }
 
       if (outputModeEnabled) {
         const result = await FieldConcatOutputOrchestrator.processOutput(
@@ -221,7 +242,9 @@ export class FieldConcatenationController {
       });
 
       let message = 'Unable to resolve FCU project configuration';
-      if (outputModeEnabled) {
+      if (day7Enabled) {
+        message = 'Unable to finalize FCU workflow';
+      } else if (outputModeEnabled) {
         message = 'Unable to complete FCU output processing';
       } else if (concatenationPreviewEnabled) {
         message = 'Unable to complete FCU concatenation preview';
@@ -237,7 +260,7 @@ export class FieldConcatenationController {
           ...context,
           statusCode,
           outcome,
-          processingCompleted: false,
+          processingCompleted,
           durationMs: Date.now() - startedAt,
         },
       });
