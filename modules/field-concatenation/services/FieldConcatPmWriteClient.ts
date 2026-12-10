@@ -73,7 +73,7 @@ export class FieldConcatPmWriteClient implements FieldConcatPmWriter {
     await this.transport.put(this.path(objectType, id), body, environment);
   }
 
-  private isRecord(value: unknown): value is Record<string, unknown> {
-    return value !== null && typeof value === 'object' && !Array.isArray(value);
-  }
+ private static isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 }
