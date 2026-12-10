@@ -53,11 +53,11 @@ export class FieldConcatPmWriteClient implements FieldConcatPmWriter {
     environment: string
   ): Promise<FieldConcatPmRecord> {
     const response = await this.transport.get(this.path(objectType, id), environment);
-    const payload = this.isRecord(response) && 'data' in response
+    const payload = FieldConcatPmWriteClient.isRecord(response) && 'data' in response
       ? response.data
       : response;
 
-    if (!this.isRecord(payload)) {
+    if (!FieldConcatPmWriteClient.isRecord(payload)) {
       throw new Error(`Invalid ${objectType} GET response`);
     }
 
