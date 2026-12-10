@@ -1,151 +1,85 @@
 import { PmProjectService } from '../../../../services/pmProjectService';
-import { FieldConcatenationService } from '../../../../modules/field-concatenation/services/FieldConcatenationService';
-import logger from '../../../../utils/logger';
-
-jest.mock('../../../../services/pmProjectService', () => ({
-  PmProjectService: { getProjectDetails: jest.fn() },
-}));
+import { FieldConcatConfigParser } from
+  '../../../../modules/field-concatenation/parsers/FieldConcatConfigParser';
+import { FieldConcatenationService } from
+  '../../../../modules/field-concatenation/services/FieldConcatenationService';
+import { FieldConcatOutputWriteService } from
+  '../../../../modules/field-concatenation/services/FieldConcatOutputWriteService';
+import { FieldConcatPmWriteClient } from
+  '../../../../modules/field-concatenation/services/FieldConcatPmWriteClient';
 
 jest.mock('../../../../utils/logger', () => ({
   __esModule: true,
   default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
-describe('FieldConcatenationService', () => {
+jest.mock('../../../../services/pmProjectService', () => ({
+  PmProjectService: { getProjectDetails: jest.fn() },
+}));
+
+jest.mock('../../../../modules/field-concatenation/parsers/FieldConcatConfigParser', () => ({
+  FieldConcatConfigParser: { resolve: jest.fn() },
+}));
+
+jest.mock(
+  '../../../../modules/field-concatenation/services/FieldConcatOutputWriteService',
+  () => ({ FieldConcatOutputWriteService: { execute: jest.fn() } })
+);
+
+describe('FieldConcatenationService Day 6 integration', () => {
   const getProjectDetails = PmProjectService.getProjectDetails as jest.Mock;
-  const infoLog = logger.info as jest.Mock;
-  const errorLog = logger.error as jest.Mock;
-  const oldInputId = process.env.INPUT_PARAMETER_EA_ID;
-  const oldOutputId = process.env.OUTPUT_PARAMETER_EA_ID;
+  const resolve = FieldConcatConfigParser.resolve as jest.Mock;
+  const execute = FieldConcatOutputWriteService.execute as jest.Mock;
+  const originalEnv = process.env;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    process.env.INPUT_PARAMETER_EA_ID = '20';
-    process.env.OUTPUT_PARAMETER_EA_ID = '30';
+    jest.resetAllMocks();
+    process.env = {
+      ...originalEnv,
+      INPUT_PARAMETER_EA_ID: '50000',
+      OUTPUT_PARAMETER_EA_ID: '50010',
+    };
+    getProjectDetails.mockResolvedValue({
+      extendedAttributes: [
+        { eaId: '50000', eaValue: 'input' },
+        { eaId: '50010', eaValue: 'output' },
+      ],
+    });
+    resolve.mockReturnValue({
+      separator: '_',
+      inputConcatFields: [],
+      output: [{ fieldId: '50001', dataType: 'TextEA', objectType: 'Project' }],
+    });
+    execute.mockResolvedValue({ writeStatus: 'DRY_RUN', writesCompleted: false });
   });
 
   afterAll(() => {
-    if (oldInputId === undefined) delete process.env.INPUT_PARAMETER_EA_ID;
-    else process.env.INPUT_PARAMETER_EA_ID = oldInputId;
-
-    if (oldOutputId === undefined) delete process.env.OUTPUT_PARAMETER_EA_ID;
-    else process.env.OUTPUT_PARAMETER_EA_ID = oldOutputId;
+    process.env = originalEnv;
   });
 
-  it('resolves project configuration and logs correlation at start and end', async () => {
-    getProjectDetails.mockResolvedValue({
-      extendedAttributes: [
-        {
-          eaId: 20,
-          eaValue:
-            "'_',20401|Brand|PicklistEA|Activity|UseMappingSheet,GLOBAL||NA|Constant|",
-        },
-        { eaId: 30, eaValue: '50001|TextEA|Project' },
-      ],
-    });
-
-    const result = await FieldConcatenationService.resolveProjectConfiguration(
-      1000,
-      87701,
-      'development'
+  it('reuses the existing project configuration and passes it to Day 6', async () => {
+    const result = await FieldConcatenationService.processOutput(
+      1000, 87701, 'development'
     );
 
     expect(getProjectDetails).toHaveBeenCalledWith(1000, 'development');
-    expect(result.config.inputConcatFields).toHaveLength(2);
-    expect(result.config.output).toHaveLength(1);
-    expect(result.config.separator).toBe('_');
-    expect(infoLog).toHaveBeenCalledWith({
-      msg: 'FCU project configuration resolution started',
-      options: expect.objectContaining({
-        correlationId: '1000',
-        projectId: 1000,
-        taskId: 87701,
-      }),
-    });
-    expect(infoLog).toHaveBeenCalledWith({
-      msg: 'FCU project configuration resolution ended',
-      options: expect.objectContaining({
-        correlationId: '1000',
-        outcome: 'RESOLVED',
-        durationMs: expect.any(Number),
-      }),
-    });
+    expect(resolve).toHaveBeenCalledWith(
+      expect.any(Array), '50000', '50010'
+    );
+    expect(execute).toHaveBeenCalledWith(
+      1000, 87701, 'development', '50001|TextEA|Project',
+      expect.any(FieldConcatPmWriteClient)
+    );
+    expect(result.writeStatus).toBe('DRY_RUN');
   });
 
-  it('rejects absent input EA configuration and logs the failure', async () => {
-    getProjectDetails.mockResolvedValue({ extendedAttributes: [] });
-
-    await expect(
-      FieldConcatenationService.resolveProjectConfiguration(
-        1000,
-        87701,
-        'development'
-      )
-    ).rejects.toThrow('FCU configuration EA not found for ID: 20');
-    expect(errorLog).toHaveBeenCalledWith({
-      msg: 'FCU project configuration resolution failed',
-      options: expect.objectContaining({
-        correlationId: '1000',
-        error: 'FCU configuration EA not found for ID: 20',
-      }),
-    });
-    expect(infoLog).toHaveBeenCalledWith({
-      msg: 'FCU project configuration resolution ended',
-      options: expect.objectContaining({ outcome: 'FAILED' }),
-    });
-  });
-
-  it('requires the output EA environment ID before any PM API call', async () => {
+  it('rejects missing EA IDs before accessing Aprimo', async () => {
     delete process.env.OUTPUT_PARAMETER_EA_ID;
 
-    await expect(
-      FieldConcatenationService.resolveProjectConfiguration(
-        1000,
-        87701,
-        'development'
-      )
-    ).rejects.toThrow('OUTPUT_PARAMETER_EA_ID is not configured');
-
+    await expect(FieldConcatenationService.processOutput(
+      1000, 87701, 'development'
+    )).rejects.toThrow('OUTPUT_PARAMETER_EA_ID is not configured');
     expect(getProjectDetails).not.toHaveBeenCalled();
-    expect(errorLog).toHaveBeenCalledWith({
-      msg: 'FCU project configuration resolution failed',
-      options: expect.objectContaining({ correlationId: '1000' }),
-    });
-  });
-
-  it('rejects missing output EA values', async () => {
-    getProjectDetails.mockResolvedValue({
-      extendedAttributes: [
-        { eaId: 20, eaValue: '-,GLOBAL||NA|Constant' },
-        { eaId: 30, eaValue: '' },
-      ],
-    });
-
-    await expect(
-      FieldConcatenationService.resolveProjectConfiguration(
-        1000,
-        87701,
-        'development'
-      )
-    ).rejects.toThrow('FCU output concatenation configuration is missing');
-  });
-
-  it('logs the end when PM project retrieval throws', async () => {
-    getProjectDetails.mockRejectedValue(new Error('PM unavailable'));
-
-    await expect(
-      FieldConcatenationService.resolveProjectConfiguration(
-        1000,
-        87701,
-        'development'
-      )
-    ).rejects.toThrow('PM unavailable');
-    expect(infoLog).toHaveBeenCalledWith({
-      msg: 'FCU project configuration resolution ended',
-      options: expect.objectContaining({
-        correlationId: '1000',
-        outcome: 'FAILED',
-      }),
-    });
+    expect(execute).not.toHaveBeenCalled();
   });
 });
