@@ -18,11 +18,7 @@ export class FieldConcatenationController {
       }
     }
 
-    if (
-      value !== null &&
-      typeof value === 'object' &&
-      !Array.isArray(value)
-    ) {
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
       return value as WebhookObject;
     }
 
@@ -41,10 +37,7 @@ export class FieldConcatenationController {
     return Number.isSafeInteger(id) && id > 0 ? id : null;
   }
 
-  public static async processWebhook(
-    req: Request,
-    res: Response
-  ): Promise<void> {
+  public static async processWebhook(req: Request, res: Response): Promise<void> {
     const startedAt = Date.now();
     const payload = FieldConcatenationController.parseObject(req.body);
     const webhookBody = payload
@@ -60,12 +53,14 @@ export class FieldConcatenationController {
     const eventId = typeof payload?.EventId === 'string'
       ? payload.EventId
       : undefined;
+    const outputModeEnabled = process.env.FCU_DAY6_OUTPUT_PREVIEW === 'true';
     const concatenationPreviewEnabled = process.env.FCU_DAY4_PREVIEW === 'true';
     const previewEnabled = process.env.FCU_DAY3_PREVIEW === 'true';
 
     let stage = 'PROJECT_CONFIGURATION';
-
-    if (concatenationPreviewEnabled) {
+    if (outputModeEnabled) {
+      stage = 'OUTPUT_WRITE';
+    } else if (concatenationPreviewEnabled) {
       stage = 'CONCATENATION_PREVIEW';
     } else if (previewEnabled) {
       stage = 'FIELD_VALUES_PREVIEW';
@@ -135,6 +130,22 @@ export class FieldConcatenationController {
 
       const environment = process.env.NODE_ENV || 'development';
 
+      if (outputModeEnabled) {
+        const result = await FieldConcatenationService.processOutput(
+          projectId,
+          taskId,
+          environment
+        );
+        statusCode = 200;
+        outcome = `OUTPUT_${result.writeStatus}`;
+        res.status(200).json({
+          status: 'output_preview',
+          stage: 'OUTPUT_WRITE',
+          ...result,
+        });
+        return;
+      }
+
       if (concatenationPreviewEnabled) {
         const preview = await FieldConcatProcessingService.preview(
           projectId,
@@ -169,12 +180,11 @@ export class FieldConcatenationController {
         return;
       }
 
-      const result =
-        await FieldConcatenationService.resolveProjectConfiguration(
-          projectId,
-          taskId,
-          environment
-        );
+      const result = await FieldConcatenationService.resolveProjectConfiguration(
+        projectId,
+        taskId,
+        environment
+      );
 
       logger.info({
         msg: 'FCU project configuration resolved',
@@ -210,17 +220,15 @@ export class FieldConcatenationController {
       });
 
       let message = 'Unable to resolve FCU project configuration';
-
-      if (concatenationPreviewEnabled) {
+      if (outputModeEnabled) {
+        message = 'Unable to complete FCU output processing';
+      } else if (concatenationPreviewEnabled) {
         message = 'Unable to complete FCU concatenation preview';
       } else if (previewEnabled) {
         message = 'Unable to complete FCU read-only preview';
       }
 
-      res.status(500).json({
-        status: 'error',
-        message,
-      });
+      res.status(500).json({ status: 'error', message });
     } finally {
       logger.info({
         msg: 'FCU webhook request ended',
