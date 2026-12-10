@@ -1,34 +1,70 @@
 import {
   FieldConcatPmWriteClient,
 } from '../../../../modules/field-concatenation/services/FieldConcatPmWriteClient';
+import type {
+  FieldConcatPmTransport,
+} from '../../../../modules/field-concatenation/services/FieldConcatPmWriteClient';
 
 describe('FieldConcatPmWriteClient', () => {
   const get = jest.fn();
   const put = jest.fn();
-  const client = new FieldConcatPmWriteClient({ get, put });
+  const transport: FieldConcatPmTransport = { get, put };
+  const client = new FieldConcatPmWriteClient(transport);
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
 
-  it('uses the Aprimo Project, Activity, and Task routes', async () => {
-    get.mockResolvedValue({ data: { id: 1000 } });
-    put.mockResolvedValue(undefined);
+  it.each([
+    ['Project', 'api/projects/1000'],
+    ['Activity', 'api/activities/1000'],
+    ['Task', 'api/tasks/1000'],
+  ] as const)('uses the confirmed %s PM endpoint', async (objectType, path) => {
+    get.mockResolvedValue({ extendedAttributes: [] });
+    await client.get(objectType, 1000, 'development');
+    expect(get).toHaveBeenCalledWith(path, 'development');
+  });
+
+  it('unwraps an Axios-style response for compatibility', async () => {
+    get.mockResolvedValue({ data: { projectId: 1000 } });
 
     await expect(client.get('Project', 1000, 'development'))
-      .resolves.toEqual({ id: 1000 });
-    await client.put('Activity', 700, { extrAttr50001: 'ABC' }, 'development');
-    await client.put('Task', 800, { extrAttr50002: 'ABC' }, 'development');
+      .resolves.toEqual({ projectId: 1000 });
+  });
 
-    expect(get).toHaveBeenCalledWith('/api/projects/1000', 'development');
+  it('forwards structured EA arrays unchanged', async () => {
+    put.mockResolvedValue(undefined);
+    const body = {
+      extendedAttributes: [
+        { eaId: '50001', eaValue: 'A', attributeName: 'extrAttr50001' },
+      ],
+    };
+
+    await client.put('Project', 1000, body, 'development');
+    expect(put).toHaveBeenCalledWith('api/projects/1000', body, 'development');
+  });
+
+  it('passes raw Task field keys without adding an extrAttr prefix', async () => {
+    await client.put('Task', 87701, { taskField: 'A' }, 'development');
     expect(put).toHaveBeenCalledWith(
-      '/api/activities/700', { extrAttr50001: 'ABC' }, 'development'
-    );
-    expect(put).toHaveBeenCalledWith(
-      '/api/tasks/800', { extrAttr50002: 'ABC' }, 'development'
+      'api/tasks/87701',
+      { taskField: 'A' },
+      'development'
     );
   });
 
-  it('rejects an invalid object ID', async () => {
-    await expect(client.get('Task', 0, 'development'))
+  it('rejects invalid IDs before contacting the PM API', async () => {
+    await expect(client.get('Project', -1, 'development'))
+      .rejects.toThrow('Invalid Project ID');
+    await expect(client.put('Task', 0, {}, 'development'))
       .rejects.toThrow('Invalid Task ID');
+    expect(get).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid GET response', async () => {
+    get.mockResolvedValue([]);
+    await expect(client.get('Activity', 123, 'development'))
+      .rejects.toThrow('Invalid Activity GET response');
   });
 });
