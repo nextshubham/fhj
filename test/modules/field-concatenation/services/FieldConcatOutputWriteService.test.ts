@@ -218,10 +218,115 @@ describe('FieldConcatOutputWriteService', () => {
     )).rejects.toThrow('FCU output writes are not allowed');
   });
 
-  it('rejects system-field writes pending independent API verification', async () => {
+  it('updates the Project title with the concatenated value', async () => {
+    get.mockResolvedValueOnce({ title: 'OLD' })
+      .mockResolvedValueOnce({ title: 'JNJ_DZ_2025' });
+
+    const result = await FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', 'title|Text|Project', writer
+    );
+
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenCalledWith(
+      'Project', 1000, { title: 'JNJ_DZ_2025' }, 'development'
+    );
+    expect(result.writeStatus).toBe('VERIFIED');
+    expect(result.writesCompleted).toBe(true);
+    expect(result.processingCompleted).toBe(false);
+    expect(result.outputWrites).toEqual([{
+      objectType: 'Project', objectId: 1000, fields: ['title'], action: 'UPDATED',
+    }]);
+  });
+
+  it('skips PUT when the Project title already matches', async () => {
+    get.mockResolvedValue({ title: 'JNJ_DZ_2025' });
+
+    const result = await FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', 'title|Text|Project', writer
+    );
+
+    expect(result.writeStatus).toBe('VERIFIED');
+    expect(result.outputWrites[0].action).toBe('UNCHANGED');
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('updates a regular Activity Text field using its field name', async () => {
+    get.mockResolvedValueOnce({ title: 'OLD' })
+      .mockResolvedValueOnce({ title: 'JNJ_DZ_2025' });
+
+    const result = await FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', 'title|Text|Activity', writer
+    );
+
+    expect(put).toHaveBeenCalledWith(
+      'Activity', 3000, { title: 'JNJ_DZ_2025' }, 'development'
+    );
+    expect(result.outputWrites[0].action).toBe('UPDATED');
+  });
+
+  it('writes Project Text and TextEA fields without dropping other EAs', async () => {
+    preview.mockResolvedValue(previewResult({ outputFieldCount: 2 }));
+    get.mockResolvedValueOnce({
+      title: 'OLD',
+      extendedAttributes: [
+        { eaId: '50001', eaValue: 'OLD', attributeName: 'extrAttr50001' },
+        { eaId: '50002', eaValue: 'KEEP', attributeName: 'extrAttr50002' },
+      ],
+    }).mockResolvedValueOnce({
+      title: 'JNJ_DZ_2025',
+      extendedAttributes: [
+        { eaId: '50001', eaValue: 'JNJ_DZ_2025' },
+        { eaId: '50002', eaValue: 'KEEP' },
+      ],
+    });
+
+    const result = await FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development',
+      'title|Text|Project,50001|TextEA|Project', writer
+    );
+
+    expect(put).toHaveBeenCalledWith('Project', 1000, {
+      title: 'JNJ_DZ_2025',
+      extendedAttributes: [
+        { eaId: '50001', eaValue: 'JNJ_DZ_2025', attributeName: 'extrAttr50001' },
+        { eaId: '50002', eaValue: 'KEEP', attributeName: 'extrAttr50002' },
+      ],
+    }, 'development');
+    expect(result.outputWrites[0].fields).toEqual(['title', '50001']);
+  });
+
+  it('rejects Project Text writes when Aprimo read-back does not match', async () => {
+    get.mockResolvedValue({ title: 'OLD' });
+
     await expect(FieldConcatOutputWriteService.execute(
-      1000, 87701, 'development', 'projectName|Text|Project', writer
-    )).rejects.toThrow('System-field writes require');
+      1000, 87701, 'development', 'title|Text|Project', writer
+    )).rejects.toThrow('Aprimo output read-back verification failed');
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it('propagates failed Project Text PUT requests', async () => {
+    get.mockResolvedValue({ title: 'OLD' });
+    put.mockRejectedValue(new Error('PM unavailable'));
+
+    await expect(FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', 'title|Text|Project', writer
+    )).rejects.toThrow('PM unavailable');
+  });
+
+  it('rejects unsupported output data types', async () => {
+    await expect(FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', '50001|NumericEA|Project', writer
+    )).rejects.toThrow('Unsupported FCU output type for Aprimo write');
+    expect(get).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('rejects regular Task Text writes until they are verified', async () => {
+    await expect(FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', 'title|Text|Task', writer
+    )).rejects.toThrow('Unsupported FCU output type for Aprimo write');
+    expect(put).not.toHaveBeenCalled();
   });
 
   it('rejects missing Activity IDs before attempting writes', async () => {
