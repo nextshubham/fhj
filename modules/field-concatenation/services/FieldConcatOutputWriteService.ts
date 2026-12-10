@@ -73,13 +73,13 @@ export class FieldConcatOutputWriteService {
     const body: FieldConcatPmWriteBody = {};
     const eaTargets: FieldConcatOutputTarget[] = [];
 
-    for (const target of changed) {
+    changed.forEach((target) => {
       if (target.dataType === 'Text' || group.objectType === 'Task') {
         body[target.fieldId] = outputValue;
       } else {
         eaTargets.push(target);
       }
-    }
+    });
 
     if (!eaTargets.length) return body;
 
@@ -94,7 +94,7 @@ export class FieldConcatOutputWriteService {
       return { ...entry };
     });
 
-    for (const target of eaTargets) {
+    eaTargets.forEach((target) => {
       const index = extendedAttributes.findIndex((entry) =>
         this.getEaId(entry) === target.fieldId
       );
@@ -114,7 +114,7 @@ export class FieldConcatOutputWriteService {
 
       if (index < 0) extendedAttributes.push(updated);
       else extendedAttributes[index] = updated;
-    }
+    });
 
     return { ...body, extendedAttributes };
   }
@@ -225,72 +225,74 @@ export class FieldConcatOutputWriteService {
     const outputWrites: FieldConcatWriteRecord[] = [];
     const outputValue = preview.concatenatedValue;
 
-    for (const group of groups) {
-      const context = {
-        correlationId: String(projectId),
-        taskId,
-        objectType: group.objectType,
-        objectId: group.objectId,
-        stage: 'OUTPUT_WRITE',
-      };
-
-      try {
-        const before = await pmWriter.get(
-          group.objectType,
-          group.objectId,
-          environment
-        );
-        const changed = group.targets.filter((target) =>
-          this.getValue(before, target) !== outputValue
-        );
-
-        if (!changed.length) {
-          outputWrites.push({
-            objectType: group.objectType,
-            objectId: group.objectId,
-            fields: group.targets.map((target) => target.fieldId),
-            action: 'UNCHANGED',
-          });
-          continue;
-        }
-
-        const body = this.buildBody(group, before, changed, outputValue);
-        await pmWriter.put(group.objectType, group.objectId, body, environment);
-
-        const after = await pmWriter.get(
-          group.objectType,
-          group.objectId,
-          environment
-        );
-        if (group.targets.some((target) =>
-          this.getValue(after, target) !== outputValue
-        )) {
-          throw new Error('Aprimo output read-back verification failed');
-        }
-
-        outputWrites.push({
+    await groups.reduce<Promise<void>>(
+      (previous, group) => previous.then(async () => {
+        const context = {
+          correlationId: String(projectId),
+          taskId,
           objectType: group.objectType,
           objectId: group.objectId,
-          fields: changed.map((target) => target.fieldId),
-          action: 'UPDATED',
-        });
+          stage: 'OUTPUT_WRITE',
+        };
 
-        logger.info({
-          msg: 'FCU output fields verified',
-          options: { ...context, updatedFieldCount: changed.length },
-        });
-      } catch (error) {
-        logger.error({
-          msg: 'FCU output write failed',
-          options: {
-            ...context,
-            updatedObjectsBeforeFailure: outputWrites.length,
-            error: error instanceof Error ? error.message : String(error),
-          },
-        });
-        throw error;
-      }
-    }
+        try {
+          const before = await pmWriter.get(
+            group.objectType,
+            group.objectId,
+            environment
+          );
+          const changed = group.targets.filter((target) =>
+            this.getValue(before, target) !== outputValue
+          );
+
+          if (!changed.length) {
+            outputWrites.push({
+              objectType: group.objectType,
+              objectId: group.objectId,
+              fields: group.targets.map((target) => target.fieldId),
+              action: 'UNCHANGED',
+            });
+          } else {
+            const body = this.buildBody(group, before, changed, outputValue);
+            await pmWriter.put(group.objectType, group.objectId, body, environment);
+
+            const after = await pmWriter.get(
+              group.objectType,
+              group.objectId,
+              environment
+            );
+            if (group.targets.some((target) =>
+              this.getValue(after, target) !== outputValue
+            )) {
+              throw new Error('Aprimo output read-back verification failed');
+            }
+
+            outputWrites.push({
+              objectType: group.objectType,
+              objectId: group.objectId,
+              fields: changed.map((target) => target.fieldId),
+              action: 'UPDATED',
+            });
+
+            logger.info({
+              msg: 'FCU output fields verified',
+              options: { ...context, updatedFieldCount: changed.length },
+            });
+          }
+        } catch (error) {
+          logger.error({
+            msg: 'FCU output write failed',
+            options: {
+              ...context,
+              updatedObjectsBeforeFailure: outputWrites.length,
+              error: error instanceof Error ? error.message : String(error),
+            },
+          });
+          throw error;
+        }
+      }),
+      Promise.resolve()
+    );
 
     return {
       ...preview,
