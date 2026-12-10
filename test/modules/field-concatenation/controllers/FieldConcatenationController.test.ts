@@ -1,8 +1,8 @@
 import type { Request, Response } from 'express';
 import { FieldConcatenationController } from
   '../../../../modules/field-concatenation/controllers/FieldConcatenationController';
-import { FieldConcatenationService } from
-  '../../../../modules/field-concatenation/services/FieldConcatenationService';
+import { FieldConcatOutputOrchestrator } from
+  '../../../../modules/field-concatenation/services/FieldConcatOutputOrchestrator';
 import { FieldConcatProcessingService } from
   '../../../../modules/field-concatenation/services/FieldConcatProcessingService';
 
@@ -15,8 +15,12 @@ jest.mock(
   '../../../../modules/field-concatenation/services/FieldConcatenationService',
   () => ({ FieldConcatenationService: {
     resolveProjectConfiguration: jest.fn(),
-    processOutput: jest.fn(),
   } })
+);
+
+jest.mock(
+  '../../../../modules/field-concatenation/services/FieldConcatOutputOrchestrator',
+  () => ({ FieldConcatOutputOrchestrator: { processOutput: jest.fn() } })
 );
 
 jest.mock(
@@ -30,7 +34,7 @@ jest.mock(
 );
 
 describe('FieldConcatenationController Day 6 mode', () => {
-  const processOutput = FieldConcatenationService.processOutput as jest.Mock;
+  const processOutput = FieldConcatOutputOrchestrator.processOutput as jest.Mock;
   const preview = FieldConcatProcessingService.preview as jest.Mock;
   const originalEnv = process.env;
 
