@@ -1,184 +1,243 @@
 import logger from '../../../../utils/logger';
-import {
-  FieldConcatProcessingService,
-} from '../../../../modules/field-concatenation/services/FieldConcatProcessingService';
-import {
-  FieldConcatOutputWriteService,
-} from '../../../../modules/field-concatenation/services/FieldConcatOutputWriteService';
-import type {
-  FieldConcatPmWriter,
-} from '../../../../modules/field-concatenation/services/FieldConcatPmWriteClient';
+import { FieldConcatProcessingService } from
+  '../../../../modules/field-concatenation/services/FieldConcatProcessingService';
+import { FieldConcatOutputWriteService } from
+  '../../../../modules/field-concatenation/services/FieldConcatOutputWriteService';
+import type { FieldConcatPmWriter } from
+  '../../../../modules/field-concatenation/services/FieldConcatPmWriteClient';
 
 jest.mock('../../../../utils/logger', () => ({
   __esModule: true,
-  default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+  default: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
 
-jest.mock('../../../../modules/field-concatenation/services/FieldConcatProcessingService', () => ({
-  FieldConcatProcessingService: { preview: jest.fn() },
-}));
+jest.mock(
+  '../../../../modules/field-concatenation/services/FieldConcatProcessingService',
+  () => ({ FieldConcatProcessingService: { preview: jest.fn() } })
+);
 
 describe('FieldConcatOutputWriteService', () => {
   const preview = FieldConcatProcessingService.preview as jest.Mock;
   const get = jest.fn();
   const put = jest.fn();
-  const pmWriter = { get, put } as unknown as FieldConcatPmWriter;
-  const originalEnv = { ...process.env };
+  const writer: FieldConcatPmWriter = { get, put };
+  const env = process.env;
+
+  const previewResult = (overrides: Record<string, unknown> = {}) => ({
+    projectId: 1000,
+    taskId: 87701,
+    activityId: 3000,
+    inputFieldCount: 1,
+    outputFieldCount: 1,
+    separator: '_',
+    fields: [],
+    concatenatedValue: 'JNJ_DZ_2025',
+    readyForConcatenation: true,
+    processingCompleted: false,
+    ...overrides,
+  });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
     process.env = {
-      ...originalEnv,
+      ...env,
       NODE_ENV: 'development',
-      FCU_ENABLE_OUTPUT_WRITES: 'false',
+      FCU_ENABLE_OUTPUT_WRITES: 'true',
       FCU_WRITE_ALLOWED_ENVIRONMENTS: 'development',
       FCU_WRITE_ALLOWED_PROJECT_IDS: '1000',
     };
-
-    preview.mockResolvedValue({
-      projectId: 1000,
-      taskId: 87701,
-      activityId: 500,
-      separator: '_',
-      inputFieldCount: 1,
-      outputFieldCount: 2,
-      processingCompleted: false,
-      fields: [],
-      concatenatedValue: 'JNJ_DZ_2025',
-      readyForConcatenation: true,
-    });
+    preview.mockResolvedValue(previewResult());
   });
 
-  afterAll(() => { process.env = originalEnv; });
+  afterAll(() => {
+    process.env = env;
+  });
 
-  it('defaults to dry run without any PM calls', async () => {
+  it('does not call PM when writes are disabled', async () => {
+    process.env.FCU_ENABLE_OUTPUT_WRITES = 'false';
     const result = await FieldConcatOutputWriteService.execute(
-      1000, 87701, 'development',
-      '50001|TextEA|Project,50002|TextEA|Activity', pmWriter
+      1000, 87701, 'development', '50001|TextEA|Project', writer
     );
 
     expect(result.writeStatus).toBe('DRY_RUN');
+    expect(result.writesCompleted).toBe(false);
     expect(result.processingCompleted).toBe(false);
     expect(get).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
   });
 
-  it('blocks unresolved concatenation', async () => {
-    preview.mockResolvedValueOnce({
-      ...(await preview()),
-      readyForConcatenation: false,
-      concatenatedValue: null,
-    });
-    process.env.FCU_ENABLE_OUTPUT_WRITES = 'true';
+  it('blocks unresolved concatenation without contacting PM', async () => {
+    preview.mockResolvedValue(previewResult({
+      readyForConcatenation: false, concatenatedValue: null,
+    }));
 
     const result = await FieldConcatOutputWriteService.execute(
-      1000, 87701, 'development',
-      '50001|TextEA|Project,50002|TextEA|Activity', pmWriter
+      1000, 87701, 'development', '50001|TextEA|Project', writer
     );
+
     expect(result.writeStatus).toBe('BLOCKED');
+    expect(get).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
   });
 
-  it('updates and verifies both Project and Activity TextEA outputs', async () => {
-    process.env.FCU_ENABLE_OUTPUT_WRITES = 'true';
-    get
-      .mockResolvedValueOnce({ extendedAttributes: [] })
-      .mockResolvedValueOnce({ extendedAttributes: [
-        { extAttributeId: 50001, value: 'JNJ_DZ_2025' },
-      ] })
-      .mockResolvedValueOnce({ extendedAttributes: [] })
-      .mockResolvedValueOnce({ extrAttr50002: 'JNJ_DZ_2025' });
-    put.mockResolvedValue(undefined);
+  it('preserves other Project EAs while updating the selected attribute', async () => {
+    get.mockResolvedValueOnce({ extendedAttributes: [
+      { eaId: '50001', eaValue: 'OLD', attributeName: 'extrAttr50001' },
+      { eaId: '50002', eaValue: 'KEEP', attributeName: 'extrAttr50002' },
+    ] }).mockResolvedValueOnce({ extendedAttributes: [
+      { eaId: '50001', eaValue: 'JNJ_DZ_2025' },
+      { eaId: '50002', eaValue: 'KEEP' },
+    ] });
 
     const result = await FieldConcatOutputWriteService.execute(
-      1000, 87701, 'development',
-      '50001|TextEA|Project,50002|TextEA|Activity', pmWriter
+      1000, 87701, 'development', '50001|TextEA|Project', writer
     );
 
+    expect(put).toHaveBeenCalledWith('Project', 1000, {
+      extendedAttributes: [
+        { eaId: '50001', eaValue: 'JNJ_DZ_2025', attributeName: 'extrAttr50001' },
+        { eaId: '50002', eaValue: 'KEEP', attributeName: 'extrAttr50002' },
+      ],
+    }, 'development');
     expect(result.writeStatus).toBe('VERIFIED');
     expect(result.writesCompleted).toBe(true);
     expect(result.processingCompleted).toBe(false);
-    expect(put).toHaveBeenNthCalledWith(
-      1, 'Project', 1000, { extrAttr50001: 'JNJ_DZ_2025' }, 'development'
-    );
-    expect(put).toHaveBeenNthCalledWith(
-      2, 'Activity', 500, { extrAttr50002: 'JNJ_DZ_2025' }, 'development'
-    );
   });
 
-  it('avoids rewriting unchanged fields', async () => {
-    process.env.FCU_ENABLE_OUTPUT_WRITES = 'true';
-    preview.mockResolvedValueOnce({
-      ...(await preview()), outputFieldCount: 1,
-    });
-    get.mockResolvedValue({ extrAttr50001: 'JNJ_DZ_2025' });
+  it('appends missing Activity EA without dropping existing values', async () => {
+    get.mockResolvedValueOnce({ extendedAttributes: [
+      { eaId: '70002', eaValue: 'KEEP' },
+    ] }).mockResolvedValueOnce({ extendedAttributes: [
+      { eaId: '70002', eaValue: 'KEEP' },
+      { eaId: '50001', eaValue: 'JNJ_DZ_2025' },
+    ] });
 
     const result = await FieldConcatOutputWriteService.execute(
-      1000, 87701, 'development', '50001|TextEA|Project', pmWriter
+      1000, 87701, 'development', '50001|TextEA|Activity', writer
+    );
+
+    expect(put).toHaveBeenCalledWith('Activity', 3000, {
+      extendedAttributes: [
+        { eaId: '70002', eaValue: 'KEEP' },
+        { eaId: '50001', eaValue: 'JNJ_DZ_2025', attributeName: 'extrAttr50001' },
+      ],
+    }, 'development');
+    expect(result.writeStatus).toBe('VERIFIED');
+  });
+
+  it('skips PUT when the existing value already matches', async () => {
+    get.mockResolvedValue({ extendedAttributes: [
+      { eaId: '50001', eaValue: 'JNJ_DZ_2025' },
+    ] });
+
+    const result = await FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', '50001|TextEA|Project', writer
     );
 
     expect(result.outputWrites[0].action).toBe('UNCHANGED');
     expect(put).not.toHaveBeenCalled();
   });
 
-  it('raises an error when Aprimo read-back differs', async () => {
-    process.env.FCU_ENABLE_OUTPUT_WRITES = 'true';
-    preview.mockResolvedValueOnce({
-      ...(await preview()), outputFieldCount: 1,
-    });
-    get.mockResolvedValueOnce({}).mockResolvedValueOnce({});
-    put.mockResolvedValue(undefined);
+  it('writes multiple configured Project EAs in one request', async () => {
+    preview.mockResolvedValue(previewResult({ outputFieldCount: 2 }));
+    get.mockResolvedValueOnce({ extendedAttributes: [] })
+      .mockResolvedValueOnce({ extendedAttributes: [
+        { eaId: '50001', eaValue: 'JNJ_DZ_2025' },
+        { eaId: '50002', eaValue: 'JNJ_DZ_2025' },
+      ] });
 
-    await expect(FieldConcatOutputWriteService.execute(
-      1000, 87701, 'development', '50001|TextEA|Project', pmWriter
-    )).rejects.toThrow('read-back verification failed');
-    expect(logger.error).toHaveBeenCalled();
+    await FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development',
+      '50001|TextEA|Project,50002|TextEA|Project', writer
+    );
+
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put.mock.calls[0][2].extendedAttributes).toHaveLength(2);
   });
 
-  it('fails closed for projects outside allowlist', async () => {
-    process.env.FCU_ENABLE_OUTPUT_WRITES = 'true';
-    process.env.FCU_WRITE_ALLOWED_PROJECT_IDS = '9000';
+  it('uses the Java-style Task field key for direct Task updates', async () => {
+    get.mockResolvedValueOnce({ '50001': 'OLD' })
+      .mockResolvedValueOnce({ '50001': 'JNJ_DZ_2025' });
+
+    const result = await FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', '50001|TextEA|Task', writer
+    );
+
+    expect(put).toHaveBeenCalledWith(
+      'Task', 87701, { '50001': 'JNJ_DZ_2025' }, 'development'
+    );
+    expect(result.writeStatus).toBe('VERIFIED');
+  });
+
+  it('does not send a destructive EA body when the GET array is missing', async () => {
+    get.mockResolvedValue({ projectId: 1000 });
 
     await expect(FieldConcatOutputWriteService.execute(
-      1000, 87701, 'development',
-      '50001|TextEA|Project,50002|TextEA|Activity', pmWriter
-    )).rejects.toThrow('not allowed');
+      1000, 87701, 'development', '50001|TextEA|Project', writer
+    )).rejects.toThrow('Missing Project extendedAttributes');
     expect(put).not.toHaveBeenCalled();
   });
 
-  it('fails closed in production', async () => {
-    process.env.FCU_ENABLE_OUTPUT_WRITES = 'true';
+  it('fails when the Aprimo read-back does not match', async () => {
+    get.mockResolvedValue({ extendedAttributes: [
+      { eaId: '50001', eaValue: 'OLD' },
+    ] });
+
+    await expect(FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', '50001|TextEA|Project', writer
+    )).rejects.toThrow('Aprimo output read-back verification failed');
+    expect(logger.error).toHaveBeenCalledWith({
+      msg: 'FCU output write failed',
+      options: expect.objectContaining({ stage: 'OUTPUT_WRITE' }),
+    });
+  });
+
+  it('propagates failed PUT requests without claiming verification', async () => {
+    get.mockResolvedValue({ extendedAttributes: [] });
+    put.mockRejectedValue(new Error('PM unavailable'));
+
+    await expect(FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', '50001|TextEA|Project', writer
+    )).rejects.toThrow('PM unavailable');
+  });
+
+  it('rejects live writes for projects outside the allowlist', async () => {
+    process.env.FCU_WRITE_ALLOWED_PROJECT_IDS = '2000';
+
+    await expect(FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', '50001|TextEA|Project', writer
+    )).rejects.toThrow('FCU output writes are not allowed');
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('rejects live writes in production', async () => {
     process.env.NODE_ENV = 'production';
 
     await expect(FieldConcatOutputWriteService.execute(
-      1000, 87701, 'development',
-      '50001|TextEA|Project,50002|TextEA|Activity', pmWriter
-    )).rejects.toThrow('not allowed');
-    expect(put).not.toHaveBeenCalled();
+      1000, 87701, 'development', '50001|TextEA|Project', writer
+    )).rejects.toThrow('FCU output writes are not allowed');
   });
 
-  it('does not send unverified system-field PUTs', async () => {
-    process.env.FCU_ENABLE_OUTPUT_WRITES = 'true';
-    preview.mockResolvedValueOnce({
-      ...(await preview()), outputFieldCount: 1,
-    });
-
+  it('rejects system-field writes pending independent API verification', async () => {
     await expect(FieldConcatOutputWriteService.execute(
-      1000, 87701, 'development', 'name|Text|Task', pmWriter
+      1000, 87701, 'development', 'projectName|Text|Project', writer
     )).rejects.toThrow('System-field writes require');
-    expect(put).not.toHaveBeenCalled();
   });
 
-  it('rejects missing Activity IDs before writing', async () => {
-    process.env.FCU_ENABLE_OUTPUT_WRITES = 'true';
-    preview.mockResolvedValueOnce({
-      ...(await preview()), activityId: undefined,
-    });
+  it('rejects missing Activity IDs before attempting writes', async () => {
+    preview.mockResolvedValue(previewResult({ activityId: undefined }));
 
     await expect(FieldConcatOutputWriteService.execute(
-      1000, 87701, 'development',
-      '50001|TextEA|Project,50002|TextEA|Activity', pmWriter
+      1000, 87701, 'development', '50001|TextEA|Activity', writer
     )).rejects.toThrow('Missing Activity ID');
-    expect(put).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('detects mismatched output configuration counts', async () => {
+    preview.mockResolvedValue(previewResult({ outputFieldCount: 2 }));
+
+    await expect(FieldConcatOutputWriteService.execute(
+      1000, 87701, 'development', '50001|TextEA|Project', writer
+    )).rejects.toThrow('FCU output configuration count does not match preview');
   });
 });
