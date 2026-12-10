@@ -1,8 +1,12 @@
 import type { PmProjectDetails } from '../../../models/pmClassification';
+import { PmApiClient } from '../../../services/pmApiClient';
 import { PmProjectService } from '../../../services/pmProjectService';
 import logger from '../../../utils/logger';
-import { FieldConcatConfigParser } from '../parsers/FieldConcatConfigParser';
 import type { FieldConcatInfo } from '../models/FieldConcatInfo';
+import { FieldConcatConfigParser } from '../parsers/FieldConcatConfigParser';
+import { FieldConcatOutputWriteService } from './FieldConcatOutputWriteService';
+import type { FieldConcatOutputWriteResult } from './FieldConcatOutputWriteService';
+import { FieldConcatPmWriteClient } from './FieldConcatPmWriteClient';
 
 export interface FieldConcatProjectConfiguration {
   projectId: number;
@@ -34,10 +38,8 @@ export class FieldConcatenationService {
     });
 
     try {
-      const inputEaId: string =
-        process.env.INPUT_PARAMETER_EA_ID?.trim() || '';
-      const outputEaId: string =
-        process.env.OUTPUT_PARAMETER_EA_ID?.trim() || '';
+      const inputEaId: string = process.env.INPUT_PARAMETER_EA_ID?.trim() || '';
+      const outputEaId: string = process.env.OUTPUT_PARAMETER_EA_ID?.trim() || '';
 
       if (!inputEaId) {
         throw new Error('INPUT_PARAMETER_EA_ID is not configured');
@@ -115,5 +117,29 @@ export class FieldConcatenationService {
         },
       });
     }
+  }
+
+  public static async processOutput(
+    projectId: number,
+    taskId: number,
+    environment: string
+  ): Promise<FieldConcatOutputWriteResult> {
+    const { config } = await this.resolveProjectConfiguration(
+      projectId,
+      taskId,
+      environment
+    );
+    const outputConfiguration = config.output.map(
+      ({ fieldId, dataType, objectType }) => `${fieldId}|${dataType}|${objectType}`
+    ).join(',');
+    const writer = new FieldConcatPmWriteClient(PmApiClient);
+
+    return FieldConcatOutputWriteService.execute(
+      projectId,
+      taskId,
+      environment,
+      outputConfiguration,
+      writer
+    );
   }
 }
