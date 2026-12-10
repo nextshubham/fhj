@@ -7,7 +7,11 @@ type AppConfig = {
 };
 
 export class PmApiClient {
-  private static requestConfig() {
+  private static requestConfig(environment: string) {
+    if (!environment.trim()) {
+      throw new Error('Aprimo environment is required');
+    }
+
     const appConfig = config as AppConfig;
     const baseURL = appConfig.APRIMO_PM_BASE_URL?.trim();
 
@@ -25,18 +29,21 @@ export class PmApiClient {
 
   public static async get<T = unknown>(
     path: string,
-    _environment: string
+    environment: string
   ): Promise<T> {
-    const response = await httpClient.get<T>(path, this.requestConfig());
+    const response = await httpClient.get<T>(
+      path,
+      this.requestConfig(environment)
+    );
     return response.data;
   }
 
   public static async put(
     path: string,
     body: Record<string, unknown>,
-    _environment: string
+    environment: string
   ): Promise<void> {
-    const requestConfig = this.requestConfig();
+    const requestConfig = this.requestConfig(environment);
     await httpClient.put(path, body, {
       ...requestConfig,
       headers: {
