@@ -20,7 +20,9 @@ jest.mock(
 
 jest.mock(
   '../../../../modules/field-concatenation/services/FieldConcatOutputOrchestrator',
-  () => ({ FieldConcatOutputOrchestrator: { processOutput: jest.fn() } })
+  () => ({ FieldConcatOutputOrchestrator: {
+    processOutput: jest.fn(), processAndFinalize: jest.fn(),
+  } })
 );
 
 jest.mock(
@@ -33,8 +35,9 @@ jest.mock(
   () => ({ FieldConcatProcessingService: { preview: jest.fn() } })
 );
 
-describe('FieldConcatenationController Day 6 mode', () => {
+describe('FieldConcatenationController Day 6 and Day 7 modes', () => {
   const processOutput = FieldConcatOutputOrchestrator.processOutput as jest.Mock;
+  const finalize = FieldConcatOutputOrchestrator.processAndFinalize as jest.Mock;
   const preview = FieldConcatProcessingService.preview as jest.Mock;
   const originalEnv = process.env;
 
@@ -53,6 +56,7 @@ describe('FieldConcatenationController Day 6 mode', () => {
       ...originalEnv,
       NODE_ENV: 'development',
       FCU_VALIDATION_ONLY: 'true',
+      FCU_DAY7_FINALIZE: 'false',
       FCU_DAY6_OUTPUT_PREVIEW: 'true',
       FCU_DAY4_PREVIEW: 'true',
     };
@@ -148,4 +152,101 @@ describe('FieldConcatenationController Day 6 mode', () => {
       message: 'Unable to complete FCU output processing',
     });
   });
+
+  it('runs Day 7 before the older Day 6 and Day 4 modes', async () => {
+    process.env.FCU_DAY7_FINALIZE = 'true';
+    finalize.mockResolvedValue({
+      projectId: 1000,
+      taskId: 87701,
+      workflowStatus: 'SUCCESS',
+      cuStatus: 'Pass',
+      taskClosed: true,
+      processingCompleted: true,
+      writeStatus: 'VERIFIED',
+      writesCompleted: true,
+      outputWrites: [],
+      concatenatedValue: 'JNJ',
+    });
+    const { req, res } = webhook({
+      ObjectId: '87701', Body: { project_id: '1000' },
+    });
+
+    await FieldConcatenationController.processWebhook(req, res);
+
+    expect(finalize).toHaveBeenCalledWith(1000, 87701, 'development');
+    expect(processOutput).not.toHaveBeenCalled();
+    expect(preview).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'completed', stage: 'TASK_FINALIZATION', processingCompleted: true,
+    }));
+  });
+
+  it('acknowledges a finalized terminal failure without claiming success', async () => {
+    process.env.FCU_DAY7_FINALIZE = 'true';
+    finalize.mockResolvedValue({
+      projectId: 1000,
+      taskId: 87701,
+      workflowStatus: 'FAILED',
+      cuStatus: 'Fail',
+      taskClosed: true,
+      processingCompleted: true,
+      writeStatus: 'BLOCKED',
+      writesCompleted: false,
+      outputWrites: [],
+      concatenatedValue: null,
+      reason: 'Unresolved field',
+    });
+    const { req, res } = webhook({
+      ObjectId: 87701, Body: { project_id: 1000 },
+    });
+
+    await FieldConcatenationController.processWebhook(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'failed', cuStatus: 'Fail', taskClosed: true,
+    }));
+  });
+
+  it('does not claim task completion when Day 7 finalization throws', async () => {
+    process.env.FCU_DAY7_FINALIZE = 'true';
+    finalize.mockRejectedValue(new Error('Failed to close PM task'));
+    const { req, res } = webhook({
+      ObjectId: 87701, Body: { project_id: 1000 },
+    });
+
+    await FieldConcatenationController.processWebhook(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({
+      status: 'error', message: 'Unable to finalize FCU workflow',
+    });
+  });
+
+  it('prevents Day 7 execution outside the existing DEV gate', async () => {
+    process.env.FCU_DAY7_FINALIZE = 'true';
+    process.env.NODE_ENV = 'production';
+    const { req, res } = webhook({
+      ObjectId: 87701, Body: { project_id: 1000 },
+    });
+
+    await FieldConcatenationController.processWebhook(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(finalize).not.toHaveBeenCalled();
+  });
+
+  it('does not finalize invalid webhook IDs', async () => {
+    process.env.FCU_DAY7_FINALIZE = 'true';
+    const { req, res } = webhook({
+      ObjectId: 'invalid', Body: { project_id: 1000 },
+    });
+
+    await FieldConcatenationController.processWebhook(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(finalize).not.toHaveBeenCalled();
+  });
+
 });
