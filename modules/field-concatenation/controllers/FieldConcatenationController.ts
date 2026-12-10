@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 
 import logger from '../../../utils/logger';
 import { FieldConcatenationService } from '../services/FieldConcatenationService';
+import { FieldConcatOutputOrchestrator } from '../services/FieldConcatOutputOrchestrator';
 import { FieldConcatReadOnlyService } from '../services/FieldConcatReadOnlyService';
 import { FieldConcatProcessingService } from '../services/FieldConcatProcessingService';
 
@@ -131,7 +132,7 @@ export class FieldConcatenationController {
       const environment = process.env.NODE_ENV || 'development';
 
       if (outputModeEnabled) {
-        const result = await FieldConcatenationService.processOutput(
+        const result = await FieldConcatOutputOrchestrator.processOutput(
           projectId,
           taskId,
           environment
