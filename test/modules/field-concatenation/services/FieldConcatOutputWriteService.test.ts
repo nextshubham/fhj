@@ -317,7 +317,7 @@ describe('FieldConcatOutputWriteService', () => {
   it('rejects unsupported output data types', async () => {
     await expect(FieldConcatOutputWriteService.execute(
       1000, 87701, 'development', '50001|NumericEA|Project', writer
-    )).rejects.toThrow('Unsupported FCU output type for Aprimo write');
+    )).rejects.toThrow('Unsupported FCU output data type: NumericEA');
     expect(get).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
   });
