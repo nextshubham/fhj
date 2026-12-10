@@ -70,12 +70,18 @@ export class FieldConcatOutputWriteService {
     changed: FieldConcatOutputTarget[],
     outputValue: string
   ): FieldConcatPmWriteBody {
-    if (group.objectType === 'Task') {
-      return changed.reduce<FieldConcatPmWriteBody>((body, target) => ({
-        ...body,
-        [target.fieldId]: outputValue,
-      }), {});
+    const body: FieldConcatPmWriteBody = {};
+    const eaTargets: FieldConcatOutputTarget[] = [];
+
+    for (const target of changed) {
+      if (target.dataType === 'Text' || group.objectType === 'Task') {
+        body[target.fieldId] = outputValue;
+      } else {
+        eaTargets.push(target);
+      }
     }
+
+    if (!eaTargets.length) return body;
 
     if (!Array.isArray(before.extendedAttributes)) {
       throw new Error(`Missing ${group.objectType} extendedAttributes in GET response`);
@@ -88,7 +94,7 @@ export class FieldConcatOutputWriteService {
       return { ...entry };
     });
 
-    for (const target of changed) {
+    for (const target of eaTargets) {
       const index = extendedAttributes.findIndex((entry) =>
         this.getEaId(entry) === target.fieldId
       );
@@ -110,7 +116,7 @@ export class FieldConcatOutputWriteService {
       else extendedAttributes[index] = updated;
     }
 
-    return { extendedAttributes };
+    return { ...body, extendedAttributes };
   }
 
   private static createGroups(
@@ -156,10 +162,14 @@ export class FieldConcatOutputWriteService {
       throw new Error('FCU output writes are not allowed for this environment/project');
     }
 
-    if (targets.some((target) => target.dataType !== 'TextEA')) {
-      throw new Error(
-        'System-field writes require a separately verified Aprimo update contract'
-      );
+    if (targets.some((target) =>
+      target.dataType !== 'TextEA' &&
+      !(
+        target.dataType === 'Text' &&
+        (target.objectType === 'Project' || target.objectType === 'Activity')
+      )
+    )) {
+      throw new Error('Unsupported FCU output type for Aprimo write');
     }
   }
 
