@@ -1,0 +1,72 @@
+import config from '../../config/env';
+import httpClient from '../../services/httpClient';
+import { PmApiClient } from '../../services/pmApiClient';
+
+jest.mock('../../config/env', () => ({
+  __esModule: true,
+  default: {
+    APRIMO_PM_BASE_URL: 'https://pm.example.test/',
+    APRIMO_API_VERSION: '1',
+  },
+}));
+
+jest.mock('../../services/httpClient', () => ({
+  __esModule: true,
+  default: { get: jest.fn(), put: jest.fn() },
+}));
+
+describe('PmApiClient', () => {
+  const get = httpClient.get as jest.Mock;
+  const put = httpClient.put as jest.Mock;
+  const appConfig = config as { APRIMO_PM_BASE_URL?: string };
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    appConfig.APRIMO_PM_BASE_URL = 'https://pm.example.test/';
+  });
+
+  it('uses the existing authorized client and unwraps the GET data', async () => {
+    get.mockResolvedValue({ data: { projectId: 1000 } });
+
+    const result = await PmApiClient.get('api/projects/1000', 'development');
+
+    expect(result).toEqual({ projectId: 1000 });
+    expect(get).toHaveBeenCalledWith('api/projects/1000', {
+      baseURL: 'https://pm.example.test/',
+      headers: { 'API-VERSION': '1' },
+    });
+  });
+
+  it('uses JSON PUT and disables automatic retries for the write', async () => {
+    put.mockResolvedValue({ status: 200 });
+    const body = { extendedAttributes: [{ eaId: '50001', eaValue: 'JNJ' }] };
+
+    await PmApiClient.put('api/projects/1000', body, 'development');
+
+    expect(put).toHaveBeenCalledWith('api/projects/1000', body, {
+      baseURL: 'https://pm.example.test/',
+      headers: {
+        'API-VERSION': '1',
+        'Content-Type': 'application/json',
+      },
+      skipRetry: true,
+    });
+  });
+
+  it('rejects missing PM configuration before any request', async () => {
+    appConfig.APRIMO_PM_BASE_URL = '';
+
+    await expect(
+      PmApiClient.get('api/projects/1000', 'development')
+    ).rejects.toThrow('APRIMO_PM_BASE_URL is not configured');
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('propagates failures from the shared HTTP client', async () => {
+    put.mockRejectedValue(new Error('PM unavailable'));
+
+    await expect(
+      PmApiClient.put('api/projects/1000', {}, 'development')
+    ).rejects.toThrow('PM unavailable');
+  });
+});
