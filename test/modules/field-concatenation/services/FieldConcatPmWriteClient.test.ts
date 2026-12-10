@@ -44,6 +44,18 @@ describe('FieldConcatPmWriteClient', () => {
     expect(put).toHaveBeenCalledWith('api/projects/1000', body, 'development');
   });
 
+  it('forwards a Project title update as a regular Text field', async () => {
+    put.mockResolvedValue(undefined);
+
+    await client.put('Project', 1000, { title: 'TEST_PROJECT_TITLE' }, 'development');
+
+    expect(put).toHaveBeenCalledWith(
+      'api/projects/1000',
+      { title: 'TEST_PROJECT_TITLE' },
+      'development'
+    );
+  });
+
   it('passes raw Task field keys without adding an extrAttr prefix', async () => {
     await client.put('Task', 87701, { taskField: 'A' }, 'development');
     expect(put).toHaveBeenCalledWith(
