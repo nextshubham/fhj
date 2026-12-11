@@ -43,11 +43,17 @@ export class FieldConcatenationController {
 
   public static async processWebhook(req: Request, res: Response): Promise<void> {
     const startedAt = Date.now();
-    const payload = this.parseObject(req.body);
-    const body = payload ? this.parseObject(payload.Body) : null;
-    const taskId = payload ? this.parseId(payload.ObjectId) : null;
-    const projectId = body ? this.parseId(body.project_id) : null;
-    const mode = this.executionMode();
+    const payload = FieldConcatenationController.parseObject(req.body);
+    const body = payload
+      ? FieldConcatenationController.parseObject(payload.Body)
+      : null;
+    const taskId = payload
+      ? FieldConcatenationController.parseId(payload.ObjectId)
+      : null;
+    const projectId = body
+      ? FieldConcatenationController.parseId(body.project_id)
+      : null;
+    const mode = FieldConcatenationController.executionMode();
     const stage = mode === 'live' ? 'TASK_FINALIZATION' : 'OUTPUT_WRITE';
     const eventId = typeof payload?.EventId === 'string' ? payload.EventId : undefined;
     const context = {
