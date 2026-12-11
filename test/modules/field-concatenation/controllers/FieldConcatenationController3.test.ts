@@ -53,6 +53,19 @@ describe('FieldConcatenationController execution mode', () => {
 
   afterAll(() => { process.env = originalEnv; });
 
+  it('works when Express invokes the route handler without this binding', async () => {
+    const handler = FieldConcatenationController.processWebhook;
+    const { req, res } = webhook(validPayload());
+
+    await handler(req, res);
+
+    expect(processOutput).toHaveBeenCalledWith(1000, 87701, 'development');
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'output_preview', writeStatus: 'DRY_RUN',
+    }));
+  });
+
   it('runs dry-run processing and never finalizes', async () => {
     const { req, res } = webhook(validPayload());
     await FieldConcatenationController.processWebhook(req, res);
