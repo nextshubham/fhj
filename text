@@ -1,108 +1,31 @@
 '_',44802||NumericEA|Project|Dec-0,44801||NumericEA|Project|Dec-2,44903||TextEA|Project|Trim-10,beginDate||Text|Activity|Date,Testing||Text|Constant|NA,38001||MultiselectPicklistEA|Activity|,30802|Market|PicklistEA|Activity|UseMappingSheet,projectId||Text|Project|
 
+**Title:** FCU – Node.js Field Concatenation Utility Migration
 
-FCU_DAY7_FINALIZE=false
-FCU_ENABLE_TASK_FINALIZATION=false
-FCU_FINALIZE_ALLOWED_TASK_IDS=
+**Description:**
 
+Migrated the Field Concatenation Utility from Java to Node.js/TypeScript.
 
-Hi,
+**Implemented:**
+- Webhook endpoint with HMAC validation.
+- Project, Activity and Task field retrieval.
+- Input/output configuration parsing.
+- Field transformations and concatenation.
+- PostgreSQL Mapping Sheet integration.
+- Aprimo output-field updates with read-back verification.
+- CU Pass/Fail status updates and task-closing integration.
+- Production configuration cleanup using `FCU_EXECUTION_MODE`.
+- Jest regression tests.
 
-I would like to propose a refactoring activity to standardize the modular architecture of our existing Node.js webhook APIs.
+**Validation:**
+- Project title updates and repeat-request handling verified before final cleanup.
+- Final production-cleanup dry-run verified successfully.
+- Day 7 task finalization covered by development tests; live validation pending.
 
-CURRENT ARCHITECTURE
+**Pending after DEV deployment:**
+- Verify CU Pass/Fail status updates.
+- Verify task closure with a valid Aprimo Task ID.
+- Complete live end-to-end regression testing.
 
-We currently have four main webhook APIs:
-
-/webhook/asset-expiry
-
-/webhook/create-classification
-
-/webhook/create-dam-record
-
-/webhook/field-concatenation
-
-The newer APIs, Create DAM Record and Field Concatenation, are already organized under feature-specific modules.
-
-However, Asset Expiry and Create Classification still have functionality distributed across common folders such as controllers, services, handlers, processors, and models.
-
-As we introduce more APIs, maintaining different architectural patterns in the same repository may increase maintenance, debugging, and development complexity.
-
-PROPOSED REFACTORING
-
-I propose organizing all four APIs under a consistent modular structure:
-
-src/modules/asset-expiry/
-src/modules/create-classification/
-src/modules/create-dam-record/
-src/modules/field-concatenation/
-
-Each module would contain its own API-specific controllers, services, handlers, models, parsers, and repositories wherever applicable.
-
-Shared components such as Aprimo authentication, HTTP clients, HMAC middleware, logging, retry mechanisms, and PostgreSQL connection pooling would remain in common folders.
-
-PRACTICAL EXAMPLE
-
-Currently, PM Classification-related components such as pmClassificationWebhookHandler.ts, pmClassificationWebhookService.ts, and pmClassification.ts are distributed across different folders.
-
-Moving them into a dedicated create-classification module would make it easier to locate, maintain, test, and extend the complete functionality.
-
-Similarly, Asset Expiry-related components could be grouped under an asset-expiry module.
-
-When we introduce additional APIs, developers can follow the same established architecture rather than adding more business-specific files to global folders.
-
-TECHNICAL BENEFITS
-
-Maintainability: Clear separation of API-specific functionality.
-
-Reusability: Common services remain independent and reusable across APIs.
-
-Reduced Coupling: Changes within one API are less likely to affect unrelated modules.
-
-Scalability: Future APIs can follow a consistent, predictable structure.
-
-Testing: Feature-specific Jest tests can be organized alongside their respective modules.
-
-Code Reviews: Better visibility into which API is affected by a change.
-
-Developer Onboarding: Easier navigation and understanding of the codebase.
-
-POTENTIAL CHALLENGES
-
-This refactoring will require updating imports, Jest mocks, route references, and dependencies.
-
-To minimize the risk, I propose making these changes in one dedicated branch and delivering one coordinated PR.
-
-We will preserve existing business logic, API endpoints, request/response formats, and authentication behavior.
-
-We will also execute complete Jest, lint, build, and Postman regression testing for all four APIs.
-
-STORY POINT ESTIMATION
-
-I propose 16 story points (approximately 64 hours), based on 1 SP = 4 hours.
-
-Analyze existing dependencies and file ownership: 2 SP
-
-Modularize Asset Expiry API: 3 SP
-
-Modularize Create Classification API: 3 SP
-
-Update imports, route references, and Jest mocks across all APIs: 2 SP
-
-Complete regression testing: 3 SP
-
-Resolve integration issues, update documentation, and prepare PR: 3 SP
-
-Total: 16 SP (64 hours)
-
-The two newer APIs would require minimal structural changes, but all four APIs would be included in regression testing to ensure that shared functionality remains unaffected.
-
-RECOMMENDATION
-
-I recommend treating this as a dedicated technical refactoring task without changing any existing API behavior.
-
-The objective is to establish a consistent, maintainable, and reusable architecture that supports future Aprimo API development.
-
-Please let me know your thoughts on this approach and the proposed estimation.
-
-Thanks!
+**Deployment configuration:**
+Initially use `FCU_EXECUTION_MODE=dry_run` until live testing is approved.
